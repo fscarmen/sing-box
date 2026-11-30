@@ -34,11 +34,14 @@ check_latest_sing-box() {
     echo "$FORCE_VERSION"
     return
   else
-    local VERSION_LIST=$(wget --no-check-certificate --tries=2 --timeout=3 -qO- https://api.github.com/repos/SagerNet/sing-box/releases | sed -n '/tag_name/ s/^[ ]*//gp')
-    local LATEST_VERSION=$(awk -F '["v-]' '/tag_name/{print $5}' <<< "$VERSION_LIST" | sort -Vr | sed -n '1p')
+    # 先取 releases.atom（含 alpha / beta / rc 等预发布版），失败再走 GitHub API
+    local LATEST_VERSION=$(wget --no-check-certificate --tries=2 --timeout=3 -qO- https://github.com/SagerNet/sing-box/releases.atom 2>/dev/null | awk -F 'releases/tag/' '
+      { for (i = 2; i <= NF; i++) { split($i, p, "\""); v = p[1]; sub(/^[vV]/, "", v); if (v ~ /^[0-9]/ && v !~ /[^0-9A-Za-z.+_-]/) print v } }' | sort -Vr | sed -n '1p')
 
-    # 获取最终版本号
-    awk -F '["v]' -v var="tag_name.*$LATEST_VERSION" '$0 ~ var {print $5; exit}' <<< "$VERSION_LIST"
+    [ -z "$LATEST_VERSION" ] && LATEST_VERSION=$(wget --no-check-certificate --tries=2 --timeout=3 -qO- https://api.github.com/repos/SagerNet/sing-box/releases 2>/dev/null | awk -F '"tag_name": *"' '
+      { for (i = 2; i <= NF; i++) { split($i, p, "\""); v = p[1]; sub(/^[vV]/, "", v); if (v ~ /^[0-9]/ && v !~ /[^0-9A-Za-z.+_-]/) print v } }' | sort -Vr | sed -n '1p')
+
+    echo "$LATEST_VERSION"
   fi
 }
 
@@ -47,6 +50,7 @@ install() {
   # 下载 sing-box
   echo "正在下载 sing-box ..."
   local ONLINE=$(check_latest_sing-box)
+  [ -z "$ONLINE" ] && { warning "获取不到 sing-box 最新版本，请检查网络后重试"; exit 1; }
   wget https://github.com/SagerNet/sing-box/releases/download/v$ONLINE/sing-box-$ONLINE-linux-$SING_BOX_ARCH.tar.gz -O- | tar xz -C ${WORK_DIR} sing-box-$ONLINE-linux-$SING_BOX_ARCH/sing-box && mv ${WORK_DIR}/sing-box-$ONLINE-linux-$SING_BOX_ARCH/sing-box ${WORK_DIR}/sing-box && rm -rf ${WORK_DIR}/sing-box-$ONLINE-linux-$SING_BOX_ARCH
 
   # 下载 jq

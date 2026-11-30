@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # 当前脚本版本号
-VERSION='v1.3.31 (2026.11.27)'
+VERSION='v1.3.31 (2026.11.30)'
 
 # Github 反代加速代理
 GITHUB_PROXY=('https://ghproxy.lvedong.eu.org/' 'https://accel.cloudflare.nyc.mn/')
@@ -22,7 +22,6 @@ NODE_TAG=("xtls-reality" "hysteria2" "tuic" "ShadowTLS" "shadowsocks" "trojan" "
 CONSECUTIVE_PORTS=${#PROTOCOL_LIST[@]}
 CDN_DOMAIN=("openai.com" "staticdelivery.nexusmods.com" "www.shopify.com" "cdn.204910.best" "xin.usfox.qzz.io" "saas.sin.fan" "nrt.xxxxxxxx.nyc.mn" "cf.877771.xyz" "nrtcfdns.zone.id" "cloudflare-ip.mofashi.ltd")
 SUBSCRIBE_TEMPLATE="https://raw.githubusercontent.com/fscarmen/client_template/main"
-DEFAULT_NEWEST_VERSION='1.15.0-alpha.14'
 IP_API_NODES=('https://ip.cloudflare.now.cc' 'https://ip.cloudflare.nyc.mn')
 FINGER_PRINT='chrome'
 STEP_NUM=0      # 当前步骤编号（安装流程中动态递增）
@@ -608,12 +607,12 @@ check_cdn() {
   rm -f "${TEMP_DIR}/cdn_proxy"
 }
 
-# 检测是否解锁 chatGPT，以决定是否使用 warp 链式代理或者是 direct out，此处判断改编自 https://github.com/lmc999/RegionRestrictionCheck
+# 检测是否解锁 chatGPT，决定用 warp 链式代理还是 direct out（判断改编自 lmc999/RegionRestrictionCheck）
 check_chatgpt() {
   local CHECK_STACK=$1
   local UA_BROWSER="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
   local UA_SEC_CH_UA='"Google Chrome";v="125", "Chromium";v="125", "Not.A/Brand";v="24"'
-  wget --help | grep -q '\-\-ciphers' && local IS_CIPHERS=is_ciphers
+  wget --help | grep -qe '--ciphers' && local IS_CIPHERS=is_ciphers
 
   # 首先检查API访问
   local CHECK_RESULT1=$(wget --timeout=2 --tries=2 --retry-connrefused --waitretry=5 ${CHECK_STACK} -qO- --content-on-error --header='authority: api.openai.com' --header='accept: */*' --header='accept-language: en-US,en;q=0.9' --header='authorization: Bearer null' --header='content-type: application/json' --header='origin: https://platform.openai.com' --header='referer: https://platform.openai.com/' --header="sec-ch-ua: ${UA_SEC_CH_UA}" --header='sec-ch-ua-mobile: ?0' --header='sec-ch-ua-platform: "Windows"' --header='sec-fetch-dest: empty' --header='sec-fetch-mode: cors' --header='sec-fetch-site: same-site' --user-agent="${UA_BROWSER}" 'https://api.openai.com/compliance/cookie_requirements')
@@ -688,9 +687,7 @@ parse_host_port() {
     HOST_VALUE="${BASH_REMATCH[1]}"
     PORT_VALUE="${BASH_REMATCH[2]}"
   elif [[ "$INPUT_VALUE" =~ ^\[([^][]+)\]$ ]]; then
-    # [IPv6] 无端口：剥方括号取纯地址，端口用默认值。
-    # mihomo 的 server 字段不允许 []（YAML 会把 [x] 解析成数组，且 Go JoinHostPort 会对含 : 的 host 再包一层），
-    # 方括号仅在 URI host（vless://...@[IPv6]:port）中由 format_uri_host 补回。
+    # [IPv6] 无端口：剥方括号取纯地址。mihomo 的 server 不允许 []，方括号只在 URI host 里由 format_uri_host 补回。
     HOST_VALUE="${BASH_REMATCH[1]}"
     PORT_VALUE="$DEFAULT_PORT"
   elif [[ "$INPUT_VALUE" =~ ^([^:]+):([0-9]{1,5})$ ]] && [[ "${BASH_REMATCH[1]}" != *:* ]]; then
@@ -908,7 +905,7 @@ change_config() {
   fi
 
   # XTLS + reality 的 vision / 多路复用切换（仅在已安装 XTLS+reality 时显示）
-  # 以服务端 multiplex.enabled 为唯一真相源：true → 当前多路复用，显示“切换为 vision”；否则显示“切换为多路复用”
+  # 以 multiplex.enabled 为唯一真相源：true 则显示「切换为 vision」，否则显示「切换为多路复用」
   if ls ${WORK_DIR}/conf/*_${NODE_TAG[0]}_inbounds.json >/dev/null 2>&1; then
     if awk '/"multiplex"[[:space:]]*:/{m=1} m&&/"enabled"[[:space:]]*:/{if(match($0,/true|false/)) print substr($0,RSTART,RLENGTH); exit}' ${WORK_DIR}/conf/*_${NODE_TAG[0]}_inbounds.json 2>/dev/null | grep -q '^true$'; then
       MENU_IDX+=(194) && MENU_KEY+=(xtlsmux) && MENU_VAL+=("multiplex")
@@ -1098,7 +1095,7 @@ change_config() {
     local XTLS_CONF
     XTLS_CONF=$(ls ${WORK_DIR}/conf/*_${NODE_TAG[0]}_inbounds.json 2>/dev/null | sed -n '1p')
     [ -z "$XTLS_CONF" ] && error " $(text 107) "
-    # 以 multiplex.enabled 为唯一真相源判断当前模式，取反后逐行改写（awk 保留注释行与整体结构），无需 check / 回滚
+    # 以 multiplex.enabled 为唯一真相源取反后逐行改写（awk 保留注释与结构），无需 check / 回滚
     if awk '/"multiplex"[[:space:]]*:/{m=1} m&&/"enabled"[[:space:]]*:/{if(match($0,/true|false/)) print substr($0,RSTART,RLENGTH); exit}' "$XTLS_CONF" 2>/dev/null | grep -q '^true$'; then
       # 当前多路复用 → 切回 vision：flow 恢复 xtls-rprx-vision，multiplex 三项归 false
       local NEW_FLOW='xtls-rprx-vision' NEW_ENABLED=false NEW_PADDING=false NEW_BRUTAL=false
@@ -1242,9 +1239,7 @@ change_config() {
     fi
     return
   elif [ "$KEY" = "dynamic_subscribe" ]; then
-    # 动态订阅开关 — 状态由 nginx.conf 中的 FastCGI location 决定
-    # 前置校验：动态订阅依赖普通订阅，必须先开启普通订阅才能开启动态订阅。
-    # 注意：关闭动态订阅时不受此限制（已开启动态必然满足此条件），因此校验放在最前不影响关闭。
+    # 动态订阅开关（状态由 nginx.conf 的 FastCGI location 决定）：动态依赖普通订阅，须先开普通订阅。
     ! subscription_enabled && warning " $(text 198) " && return
     # 读取现有 nginx.conf 的反代端口
     PORT_NGINX=$(awk '/listen/{print $2; exit}' ${WORK_DIR}/nginx.conf)
@@ -1683,9 +1678,7 @@ custom_route_compact_rules() {
   ' "$CUSTOM_FILE" > "$TMP_FILE" && mv "$TMP_FILE" "$CUSTOM_FILE"
 }
 
-# 通过 GitHub API 校验 rule_set 是否存在，返回下载 URL
-# 参数: $1 = rule_set 名称（不含 .srs）
-# 输出: 下载 URL 或空字符串
+# 校验 rule_set 是否存在（$1 = 名称，不含 .srs），存在则输出下载 URL，否则输出空
 check_rule_set_exists() {
   local NAME="$1"
   local SRS_NAME="${NAME}.srs"
@@ -1881,10 +1874,9 @@ custom_route_add() {
 
   info " $(text 157) "
   cmd_systemctl reload sing-box
-  sleep 2
-  cmd_systemctl status sing-box &>/dev/null && \
+  wait_service_active sing-box 10 && \
     info "\n Sing-box $(text 28) $(text 37) \n" || \
-    warning "\n Sing-box $(text 27) $(text 38) \n"
+    warning "\n Sing-box $(text 28) $(text 38) \n"
 }
 
 # 将逗号分隔输入转为数组：支持半角/全角逗号、顿号、分号、竖线；不使用 IFS
@@ -2021,10 +2013,9 @@ custom_route_delete() {
 
   info " $(text 160) "
   cmd_systemctl reload sing-box
-  sleep 2
-  cmd_systemctl status sing-box &>/dev/null && \
+  wait_service_active sing-box 10 && \
     info "\n Sing-box $(text 28) $(text 37) \n" || \
-    warning "\n Sing-box $(text 27) $(text 38) \n"
+    warning "\n Sing-box $(text 28) $(text 38) \n"
 }
 
 # 自定义路由规则子菜单
@@ -2049,9 +2040,8 @@ custom_route_menu() {
 # ===================== 自定义路由规则 END =====================
 # ===================== 更换 WARP 账户 START =====================
 
-# 获取 WARP 账户并解析到全局变量 WARP_ADDRESS6 / WARP_PRIVATE_KEY / WARP_RESERVED[1..3]
-# $1 为空则在线注册；非空则直接解析该 JSON（如安装期后台预注册的缓存）
-# 返回 0 成功 / 1 失败（接口无 id 或解析字段缺失），失败时调用方自行兜底
+# 获取 WARP 账户并解析到 WARP_ADDRESS6 / WARP_PRIVATE_KEY / WARP_RESERVED[1..3]
+# $1 为空则在线注册，非空直接解析该 JSON；返回 0 成功 / 1 失败
 warp_account_register() {
   local WARP_ACCOUNT="$1"
   [ -n "$WARP_ACCOUNT" ] || WARP_ACCOUNT=$(timeout 15 bash <(wget -qO- --timeout=5 --tries=1 "https://gitlab.com/fscarmen/warp/-/raw/main/api.sh") --register)
@@ -2392,6 +2382,18 @@ service_is_active() {
   esac
 }
 
+# 等待服务真正 running，最多 $2 秒（默认 10）。Type=simple + Restart=on-failure 的服务秒退会落进
+# activating (auto-restart)，固定 sleep + 单次判定会误报失败，故改为轮询。
+wait_service_active() {
+  local APP="$1" _timeout="${2:-10}" _elapsed=0
+  while ! service_is_active "$APP"; do
+    [ "$_elapsed" -ge "$_timeout" ] && return 1
+    sleep 1
+    (( _elapsed++ )) || true
+  done
+  return 0
+}
+
 # Argo 状态的唯一探测入口：安装状态、运行状态和隧道类型只在这里读取。
 detect_argo_service() {
   ARGO_INSTALLED=false
@@ -2411,11 +2413,11 @@ detect_argo_service() {
   else
     ARGO_CONTENT=$(grep '^ExecStart' "${ARGO_DAEMON_FILE}" 2>/dev/null)
   fi
-  if grep -q '\--token' <<< "$ARGO_CONTENT"; then
+  if grep -qe '--token' <<< "$ARGO_CONTENT"; then
     ARGO_TYPE=is_token_argo
-  elif grep -q '\--config' <<< "$ARGO_CONTENT"; then
+  elif grep -qe '--config' <<< "$ARGO_CONTENT"; then
     ARGO_TYPE=is_json_argo
-  elif grep -q '\--url' <<< "$ARGO_CONTENT"; then
+  elif grep -qe '--url' <<< "$ARGO_CONTENT"; then
     ARGO_TYPE=is_quicktunnel_argo
   fi
 
@@ -2512,7 +2514,9 @@ check_install() {
   if [ "${STATUS[0]}" = "$(text 26)" ] && [ ! -s ${WORK_DIR}/sing-box ] && [ "$IS_UNINSTALL" != 'is_uninstall' ]; then
     # 任务 1: 下载 sing-box
     {
-      local ONLINE=$(get_sing_box_version)
+      local ONLINE=$(get_latest_version sing-box)
+      # 后台子 shell 里的 error 无法通知父进程，这里只负责不拼出坏 URL；下游 cp 失败会由 check 兜住
+      [ -z "$ONLINE" ] && error "\n $(text 100) \n"
       local SB_DIR="$TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH"
       local SB_BIN="$SB_DIR/sing-box"
       wget --no-check-certificate --continue --tries=2 --timeout=10 \
@@ -2589,9 +2593,33 @@ nginx_run() {
   $(command -v nginx) -c $WORK_DIR/nginx.conf
 }
 
+# 获取本脚本管理的 nginx master PID（限定 $WORK_DIR/nginx.conf）
+nginx_pid() {
+  ps -eo pid,args | awk -v d="$WORK_DIR" '$0~(d"/nginx.conf") && /nginx: master process/{print $1;exit}'
+}
+
 nginx_stop() {
-  local NGINX_PID=$(ps -eo pid,args | awk -v work_dir="$WORK_DIR" '$0~(work_dir"/nginx.conf"){print $1;exit}')
-  ss -nltp | sed -n "/pid=$NGINX_PID,/ s/,/ /gp" | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u | xargs kill -9 >/dev/null 2>&1
+  local _NGINX_PID='' _CMDLINE=''
+  # pidfile 优先：read/kill 是 builtin，正常路径 0 fork，避免 pids.max 吃紧时撞 fork: retry。
+  # 重定向必须「2>/dev/null 在前、< 文件 在后」，否则文件不存在的报错会先打到终端。
+  if [ -r /var/run/nginx.pid ]; then
+    IFS= read -r _NGINX_PID 2>/dev/null < /var/run/nginx.pid
+  fi
+  if [[ "$_NGINX_PID" =~ ^[0-9]+$ ]]; then
+    # 校验确属本脚本实例（nginx 会改写 argv title），避免误杀同机其他 nginx
+    IFS= read -r -d '' _CMDLINE 2>/dev/null < "/proc/${_NGINX_PID}/cmdline"
+    [[ "$_CMDLINE" == *"${WORK_DIR}/nginx.conf"* ]] || _NGINX_PID=''
+  else
+    _NGINX_PID=''
+  fi
+  # 2) pidfile 缺失或不属于本实例时才 fork 扫描兜底
+  [ -n "$_NGINX_PID" ] || _NGINX_PID=$(nginx_pid)
+  [[ "$_NGINX_PID" =~ ^[0-9]+$ ]] || return 0
+  # 先 TERM 让 master 自己回收 worker，kill -0 探活后再补 KILL；0.2s 足够它关掉监听套接字。
+  kill -TERM "$_NGINX_PID" 2>/dev/null
+  sleep 0.2
+  kill -0 "$_NGINX_PID" 2>/dev/null && kill -KILL "$_NGINX_PID" 2>/dev/null
+  return 0
 }
 
 # 让 nginx 进程与最终配置状态保持一致：需要则启动/热重载，不需要则停止
@@ -2741,22 +2769,44 @@ check_system_info() {
   fi
 }
 
-# 获取 sing-box 最新版本
-get_sing_box_version() {
-  local FORCE_VERSION RESULT_VERSION
-  # FORCE_VERSION 用于在 sing-box 某个主程序出现 bug 时，强制为指定版本，以防止运行出错
-  FORCE_VERSION=$(wget --no-check-certificate --tries=2 --timeout=3 -qO- "${GH_PROXY}https://raw.githubusercontent.com/fscarmen/sing-box/refs/heads/main/force_version" 2>&1 | sed 's/^[vV]//g; s/\r//g')
-  if grep -q '.' <<< "$FORCE_VERSION"; then
-    RESULT_VERSION="$FORCE_VERSION"
-  else
-    # 取最新版本（含 alpha / beta / rc 等预发布版）：releases.atom → 失败则 GitHub API → 仍失败则 DEFAULT_NEWEST_VERSION
-    RESULT_VERSION=$(wget --no-check-certificate --tries=2 --timeout=3 -qO- "${GH_PROXY}https://github.com/SagerNet/sing-box/releases.atom" 2>&1 | sed -n '/alternate/ s#.*/tag/v\([^"]\+\)".*#\1#gp' | sort -Vr | sed -n '1p')
+# 获取应用最新版本号：$1 为应用名（sing-box / cloudflared），输出去掉 v 前缀的版本号。
+# 按「atom 优先、API 兜底」依次拼接两个源；全部拿不到时输出空串，由调用方报错退出。
+get_latest_version() {
+  local APP="$1"
+  local RESULT_VERSION='' FORCE_URL='' REPO=''
 
-    if grep -q '^$' <<< "$RESULT_VERSION"; then
-      RESULT_VERSION=$(wget --no-check-certificate --tries=2 --timeout=3 -qO- "${GH_PROXY}https://api.github.com/repos/SagerNet/sing-box/releases" 2>&1 | awk -F '["v]' '/"tag_name"/ {print $5}' | sort -Vr | sed -n '1p')
-      grep -q '^$' <<< "$RESULT_VERSION" && RESULT_VERSION="$DEFAULT_NEWEST_VERSION"
+  case "$APP" in
+    sing-box )
+      REPO='SagerNet/sing-box'
+      # FORCE_VERSION 用于在 sing-box 某个主程序出现 bug 时，强制为指定版本，以防止运行出错
+      FORCE_URL='https://raw.githubusercontent.com/fscarmen/sing-box/refs/heads/main/force_version'
+      ;;
+    cloudflared )
+      REPO='cloudflare/cloudflared'
+      ;;
+    * )
+      return 1
+      ;;
+  esac
+
+  # 强制版本优先，命中则直接返回
+  if [ -n "$FORCE_URL" ]; then
+    RESULT_VERSION=$(wget --no-check-certificate --tries=2 --timeout=3 -qO- "${GH_PROXY}${FORCE_URL}" 2>&1 | sed 's/^[vV]//g; s/\r//g')
+    if grep -q '.' <<< "$RESULT_VERSION"; then
+      echo "$RESULT_VERSION"
+      return 0
     fi
+    RESULT_VERSION=''
   fi
+
+  # 源 1：releases.atom（含预发布版），不绑定 v 前缀以兼容 cloudflared 的日期 tag；排序交给 sort -V。
+  RESULT_VERSION=$(wget --no-check-certificate --tries=2 --timeout=3 -qO- "${GH_PROXY}https://github.com/${REPO}/releases.atom" 2>&1 | awk -F 'releases/tag/' '
+    { for (i = 2; i <= NF; i++) { split($i, p, "\""); v = p[1]; sub(/^[vV]/, "", v); if (v ~ /^[0-9]/ && v !~ /[^0-9A-Za-z.+_-]/) print v } }' | sort -Vr | sed -n '1p')
+
+  # 源 2：GitHub API 兜底。以 "tag_name": " 为分隔符切分，同样兼容无 v 前缀的日期版本
+  [ -z "$RESULT_VERSION" ] && RESULT_VERSION=$(wget --no-check-certificate --tries=2 --timeout=3 -qO- "${GH_PROXY}https://api.github.com/repos/${REPO}/releases" 2>&1 | awk -F '"tag_name": *"' '
+    { for (i = 2; i <= NF; i++) { split($i, p, "\""); v = p[1]; sub(/^[vV]/, "", v); if (v ~ /^[0-9]/ && v !~ /[^0-9A-Za-z.+_-]/) print v } }' | sort -Vr | sed -n '1p')
+
   echo "$RESULT_VERSION"
 }
 
@@ -3292,7 +3342,7 @@ sing-box_variables() {
     error "\n $(text 47) \n"
   fi
 
-  # 选择安装的协议，由于选项 a 为全部协议，所以选项数不是从 a 开始，而是从 b 开始，处理输入：把大写全部变为小写，把不符合的选项去掉，把重复的选项合并
+  # 选择安装的协议：a = 全部，故选项从 b 开始
   MAX_CHOOSE_PROTOCOLS=$(asc $(( CONSECUTIVE_PORTS+96+1 )))
   (( STEP_NUM++ )) || true
   if [ -z "$CHOOSE_PROTOCOLS" ]; then
@@ -3303,7 +3353,7 @@ sing-box_variables() {
     reading "\n $(text 24) " CHOOSE_PROTOCOLS
   fi
 
-  # 对选择协议的输入处理逻辑：先把所有的大写转为小写，并把所有没有去选项剔除掉，最后按输入的次序排序。如果选项为 a(all) 和其他选项并存，将会忽略 a，如 abc 则会处理为 bc
+  # 协议输入归一：转小写 → 剔除无效选项 → 去重 → 按输入次序排序；a 与其它选项并存时忽略 a（abc → bc）
   [[ ! "${CHOOSE_PROTOCOLS,,}" =~ [b-$MAX_CHOOSE_PROTOCOLS] ]] && INSTALL_PROTOCOLS=($(eval echo {b..$MAX_CHOOSE_PROTOCOLS})) || INSTALL_PROTOCOLS=($(grep -o . <<< "$CHOOSE_PROTOCOLS" | sed "/[^b-$MAX_CHOOSE_PROTOCOLS]/d" | awk '!seen[$0]++'))
 
   resolve_argo_for_protocols
@@ -3382,7 +3432,7 @@ sing-box_variables() {
       ;;
   esac
 
-  # 检测是否解锁 chatGPT：按服务器地址类型决定检测栈；域名（NAT 动态地址）交由 wget 按系统默认解析，避免域名被误判为 IPv6 栈
+  # 检测 ChatGPT 解锁：按服务器地址类型选检测栈，域名（NAT 动态地址）交给 wget 默认解析，避免误判为 IPv6
   # 仅支持 TUN 时才有 warp-ep 出站与 ChatGPT 分流路由；无 TUN 时 OpenAI 直连，无需探测，也不设置 CHATGPT_OUT
   if [ "$IS_TUN" = 'is_tun' ]; then
     CHATGPT_OUT='warp-ep'
@@ -3811,12 +3861,8 @@ rule_spec_has_condition() {
   [ -n "$REST" ]
 }
 
-# 定位 INPUT 链第一条终止规则（REJECT / DROP）
-# $1 = iptables | ip6tables
-# 通过全局变量回传，不能用 stdout + 命令替换，否则赋值会落在子 shell 中丢失：
-# 行号取空后调用方会静默退回链尾追加，修复失效且无任何报错
-# 全局输出:TERMINAL_LINE / TERMINAL_RULE_SPEC / TERMINAL_HAS_CONDITION
-# 返回:0 = 找到；1 = 无终止规则或命令不可用（调用方退回链尾追加）
+# 定位 INPUT 链第一条终止规则（REJECT / DROP）。$1 = iptables | ip6tables
+# 结果走全局变量回传（stdout 会被命令替换吞进子 shell）；输出 TERMINAL_LINE / TERMINAL_RULE_SPEC / TERMINAL_HAS_CONDITION
 iptables_input_terminal_line() {
   local CMD=$1 OUT
   TERMINAL_LINE=''; TERMINAL_RULE_SPEC=''; TERMINAL_HAS_CONDITION=no
@@ -3837,9 +3883,8 @@ iptables_input_terminal_line() {
   return 0
 }
 
-# iptables 普通端口规则备注
-# 优先插入到 INPUT 链第一条 REJECT / DROP 之前；链上无终止规则或插入失败时退回链尾追加。
-# -C / -D 按规则内容匹配，与规则在链内的位置无关，因此插入位置改变后幂等与清理逻辑依然成立。
+# 添加 iptables 普通端口规则：优先插到 INPUT 链第一条 REJECT / DROP 之前，无终止规则则退回链尾追加。
+# -C / -D 按规则内容匹配、与位置无关，故插入点改变后幂等与清理逻辑依然成立。
 add_service_port_rule_iptables() {
   local PROTO=$1
   local PORT=$2
@@ -4126,9 +4171,8 @@ ingress:
 EOF
 }
 
-# 生成自签证书，区分使用 IPv4 / IPv6 / 域名
-# 默认同时更新 cert.pem(36500天) 和 cert_200.pem(200天)
-# 传参 naive_only 时，仅检测 cert_200.pem 是否缺失 / 过期 / SNI 不一致，符合条件才更新
+# 生成自签证书（区分 IPv4 / IPv6 / 域名）：默认同时更新 cert.pem(36500天) 与 cert_200.pem(200天)；
+# 传 naive_only 时只检测 cert_200.pem 是否缺失/过期/SNI 不一致，符合条件才更新。
 ssl_certificate() {
   local TLS_SERVER="$1"
   local CERT_MODE="$2"
@@ -4173,10 +4217,8 @@ EOF
   rm -f ${WORK_DIR}/cert/cert.conf
 }
 
-# Nginx 配置文件
 # ==================== 动态订阅（按请求 Host 实时渲染） ====================
-# 设计原则：动态请求只读模板 + 写 stdout，绝不改写 list / 静态订阅 / 服务端配置。
-# 模板由 export_list(dynamic_template) 生成，直连节点地址写成三种占位符。
+# 动态请求只读模板 + 写 stdout，绝不改写 list / 静态订阅 / 服务端配置；模板由 export_list(dynamic_template) 生成。
 
 # 普通订阅开启状态（唯一事实来源：nginx.conf 含订阅分发 location）
 subscription_enabled() {
@@ -4196,7 +4238,7 @@ dynamic_fixed_domain() {
   [ -s "${ARGO_DAEMON_FILE}" ] && DAEMON_CONTENT=$(cat "${ARGO_DAEMON_FILE}" 2>/dev/null)
 
   # cloudflared --url 是临时隧道，域名会随进程变化，不能作为固定隧道 Host。
-  grep -q -- '--url' <<< "$DAEMON_CONTENT" && return 0
+  grep -qe '--url' <<< "$DAEMON_CONTENT" && return 0
 
   # Token / API 模式通常没有 tunnel.yml，ARGO_DOMAIN 是安装时保存的固定域名。
   if [ -n "$ARGO_DOMAIN" ] && [[ "$ARGO_DOMAIN" != *trycloudflare.com* ]]; then
@@ -4267,10 +4309,7 @@ fcgiwrap_run() {
   local FCGI=$(fcgiwrap_bin)
   [ -z "$FCGI" ] && return 1
   mkdir -p "$DYNAMIC_SUBSCRIBE_DIR" || return 1
-  # spawn-fcgi 拒绝把 uid/gid 显式设为 0（"I will not set uid to 0"），
-  # 严禁写 -U root -G root。省略这两项即继承调用者（root）身份，与本脚本
-  # nginx.conf 的 `user root;` 一致；socket 权限由 -M 0770 单独控制。
-  # 生成幂等启动脚本，供守护进程 ExecStartPre / start_pre 调用
+  # spawn-fcgi 拒绝把 uid/gid 设为 0，严禁写 -U root -G root；省略即继承 root，socket 权限由 -M 0770 控制。
   cat > "$DYNAMIC_START_SCRIPT" <<EOF
 #!/usr/bin/env bash
 if [ -s "${DYNAMIC_PID_FILE}" ] && kill -0 "\$(cat "${DYNAMIC_PID_FILE}")" 2>/dev/null && [ -S "${DYNAMIC_SOCKET}" ]; then
@@ -4355,17 +4394,15 @@ dynamic_install_warning() {
   warning "\n $(text 205 | sed "s/{reason}/$reason/g; s/{原因}/$reason/g") \n"
 }
 
-# 生成独立 render.sh：请求时渲染逻辑与 sing-box.sh 完全分离。
-# fcgiwrap 直接执行该脚本；render.sh 不 source / 执行 sing-box.sh，
-# 只读取动态模板和元数据，并把本次请求的订阅响应写入 stdout。
+# 生成独立的 render.sh：fcgiwrap 直接执行它，渲染逻辑与 sing-box.sh 完全分离，
+# 只读动态模板与元数据并把订阅响应写到 stdout，从不 source 或执行 sing-box.sh。
 generate_render_script() {
   mkdir -p "$DYNAMIC_SUBSCRIBE_DIR" || return 1
   cat > "$DYNAMIC_RENDER_SCRIPT" <<'RENDER_SCRIPT_EOF'
 #!/usr/bin/env bash
 
-# Standalone FastCGI renderer for dynamic subscriptions.
-# It reads only the generated templates and metadata, and writes the CGI
-# response to stdout. It never sources or executes sing-box.sh.
+# Standalone FastCGI renderer for dynamic subscriptions: reads only templates and
+# metadata, writes the CGI response to stdout, never sources sing-box.sh.
 
 umask 077
 
@@ -4376,23 +4413,27 @@ DYNAMIC_HOST_TOKEN='__SB_DYNAMIC_HOST__'
 DYNAMIC_URI_HOST_TOKEN='__SB_DYNAMIC_URI_HOST__'
 DYNAMIC_URI2_HOST_TOKEN='__SB_DYNAMIC_URI2_HOST__'
 
-is_valid_server_addr() {
-  local _ADDR="$1"
-  [[ "$_ADDR" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] && return 0
+valid_host() {
+  local _ADDR="$1" _OCT _N
+  if [[ "$_ADDR" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+    IFS='.' read -r -a _OCT <<< "$_ADDR"
+    for _N in "${_OCT[@]}"; do [ "$_N" -le 255 ] 2>/dev/null || return 1; done
+    return 0
+  fi
   [[ "$_ADDR" =~ ^[0-9a-fA-F:]+$ && "$_ADDR" =~ : ]] && return 0
   [[ "$_ADDR" =~ ^[a-zA-Z0-9]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?)+$ ]] && return 0
   return 1
 }
 
-_sb_b64_pad() {
-  local s="$1" m=$(( ${#1} % 4 ))
-  [ "$m" = 2 ] && s="${s}=="
-  [ "$m" = 3 ] && s="${s}="
-  printf '%s' "$s"
+b64_decode() {
+  local s=$(printf '%s' "$1" | tr '_-' '/+') m=$(( ${#1} % 4 ))
+  [ "$m" = 2 ] && s+='=='
+  [ "$m" = 3 ] && s+='='
+  printf '%s' "$s" | base64 -d 2>/dev/null
 }
 
-_sb_render_subst_body() {
-  local body="$1" fmt="$2" line out='' payload std json newp prefix after tok dec newtok
+render_body() {
+  local body="$1" fmt="$2" line out='' payload json newp prefix after tok dec newtok
   body=$(printf '%s' "$body" | sed \
     -e "s|${DYNAMIC_HOST_TOKEN}|${T_IP}|g" \
     -e "s|${DYNAMIC_URI_HOST_TOKEN}|${T_IP1}|g" \
@@ -4402,8 +4443,7 @@ _sb_render_subst_body() {
     if [ "$fmt" = 'v2rayn' ]; then
       case "$line" in
         v2rayn://*)
-          payload="${line##*/}"; std=$(printf '%s' "$payload" | tr '_-' '/+'); std=$(_sb_b64_pad "$std")
-          json=$(printf '%s' "$std" | base64 -d 2>/dev/null)
+          payload="${line##*/}"; json=$(b64_decode "$payload")
           case "$json" in
             *__SB_DYNAMIC_*)
               json=$(printf '%s' "$json" | sed \
@@ -4423,7 +4463,7 @@ _sb_render_subst_body() {
       *://*)
         after="${line#*://}"; tok="${after%%[?@#]*}"
         if [ -n "$tok" ] && [ "${#tok}" -ge 16 ]; then
-          dec=$(printf '%s' "$tok" | base64 -d 2>/dev/null)
+          dec=$(b64_decode "$tok")
           case "$dec" in
             *__SB_DYNAMIC_*)
               dec=$(printf '%s' "$dec" | sed \
@@ -4442,7 +4482,7 @@ _sb_render_subst_body() {
   printf '%s' "${out%$'\n'}"
 }
 
-sb_render_core() {
+render_core() {
   local FORMAT="${SUB_FORMAT:-}" HOST="${CLIENT_HOST:-}" ADDR=''
   local ARGO_DOMAIN='' WAN4='' WAN6='' T_IP='' T_IP1='' T_IP2=''
   local BAD=$'Status: 421\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nInvalid Host\r\n'
@@ -4472,12 +4512,12 @@ sb_render_core() {
       *) T_IP="$ADDR"; T_IP1="$ADDR"; T_IP2="$ADDR" ;;
     esac
   elif [[ "$HOST" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
-    is_valid_server_addr "$HOST" || { printf '%s' "$BAD"; return 0; }
+    valid_host "$HOST" || { printf '%s' "$BAD"; return 0; }
     T_IP="$HOST"; T_IP1="$HOST"; T_IP2="$HOST"
   elif [[ "$HOST" == *:* ]]; then
-    is_valid_server_addr "$HOST" || { printf '%s' "$BAD"; return 0; }
+    valid_host "$HOST" || { printf '%s' "$BAD"; return 0; }
     T_IP="$HOST"; T_IP1="[$HOST]"; T_IP2="[[$HOST]]"
-  elif [[ "$HOST" == *.* ]] && is_valid_server_addr "$HOST"; then
+  elif [[ "$HOST" == *.* ]] && valid_host "$HOST"; then
     T_IP="$HOST"; T_IP1="$HOST"; T_IP2="$HOST"
   else
     printf '%s' "$BAD"; return 0
@@ -4493,7 +4533,7 @@ sb_render_core() {
   if [ "$B64" != 0 ]; then
     BODY=$(printf '%s' "$BODY" | base64 -d 2>/dev/null)
   fi
-  BODY=$(_sb_render_subst_body "$BODY" "$FORMAT")
+  BODY=$(render_body "$BODY" "$FORMAT")
   if [ "$B64" = 1 ]; then
     BODY=$(printf '%s' "$BODY" | base64 -w0)
   fi
@@ -4501,7 +4541,7 @@ sb_render_core() {
   printf '%s\n' "$BODY"
 }
 
-sb_render_core
+render_core
 RENDER_SCRIPT_EOF
   if [ ! -s "$DYNAMIC_RENDER_SCRIPT" ] || ! bash -n "$DYNAMIC_RENDER_SCRIPT" 2>/dev/null; then
     rm -f "$DYNAMIC_RENDER_SCRIPT"
@@ -4555,8 +4595,27 @@ export_nginx_conf_file() {
     ${PACKAGE_INSTALL[int]} nginx >/dev/null 2>&1
   fi
 
+  # worker 数量：`auto` 在 LXC 等容器里按宿主核数开出几十个进程，卸载/重启瞬间容易撞 fork EAGAIN。
+  # 这里按容器实际核数封顶；NGINX_WORKERS 可显式覆盖。订阅渲染负载很低，2-4 个足够。
+  local nginx_workers='' nginx_cap=4 nginx_pids_max=''
+  if [[ "${NGINX_WORKERS:-}" =~ ^[1-9][0-9]*$ ]]; then
+    nginx_workers=$NGINX_WORKERS
+  else
+    # cgroup v2 → v1 依次探测；`max`/缺失（无限制）时不额外收紧
+    if [ -r /sys/fs/cgroup/pids.max ]; then
+      IFS= read -r nginx_pids_max < /sys/fs/cgroup/pids.max
+    elif [ -r /sys/fs/cgroup/pids/pids.max ]; then
+      IFS= read -r nginx_pids_max < /sys/fs/cgroup/pids/pids.max
+    fi
+    [[ "$nginx_pids_max" =~ ^[0-9]+$ ]] && [ "$nginx_pids_max" -lt 256 ] && nginx_cap=2
+    nginx_workers=$(nproc 2>/dev/null)
+    [[ "$nginx_workers" =~ ^[0-9]+$ ]] || nginx_workers=2
+    [ "$nginx_workers" -gt "$nginx_cap" ] && nginx_workers=$nginx_cap
+    [ "$nginx_workers" -lt 1 ] && nginx_workers=1
+  fi
+
   NGINX_CONF="user  root;
-worker_processes  auto;
+worker_processes  ${nginx_workers};
 
 error_log  /dev/null;
 pid        /var/run/nginx.pid;
@@ -4650,12 +4709,8 @@ http {
 "
 
   [ "$IS_DYNAMIC_SUB" = 'is_dynamic_sub' ] && NGINX_CONF+="
-    # 动态订阅渲染：必须位于 auto/auto2 静态 location 之前
-    # 注意：此处必须用命名捕获 (?<sb_fmt>...) 而非编号捕获 $1。
-    # 原因：同一请求里 $path1/$path2 由 map $http_user_agent 正则求值，
-    # nginx 构造 FastCGI 请求分 LEN/VALUE 两遍，map 正则会覆盖共享的 $1，
-    # 导致两遍长度不一致 → fastcgi request length mismatch → 500。
-    # 命名捕获不占用共享编号命名空间，不受 map 求值顺序影响。
+    # 动态订阅渲染，必须位于 auto/auto2 静态 location 之前。必须用命名捕获 (?<sb_fmt>...) 而非 $1：
+    # 同一请求里 map $http_user_agent 会把共享的 $1 覆盖掉，导致 LEN/VALUE 两遍长度不一致 → 500。
     location ~ ^/${UUID_CONFIRM}/(?<sb_fmt>proxies|clash2?|shadowrocket|v2rayn|throne|sing-box|auto2?)\$ {
       include                   /etc/nginx/fastcgi_params;
       fastcgi_param SCRIPT_FILENAME   ${DYNAMIC_RENDER_SCRIPT};
@@ -4724,8 +4779,12 @@ is_port_in_use() {
 
 # 校验服务器地址：IPv4 / IPv6 / 域名（域名须含至少一个点，NAT 场景可用 DDNS 域名）
 is_valid_server_addr() {
-  local _ADDR="$1"
-  [[ "$_ADDR" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] && return 0
+  local _ADDR="$1" _OCT _N
+  if [[ "$_ADDR" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+    IFS='.' read -r -a _OCT <<< "$_ADDR"
+    for _N in "${_OCT[@]}"; do [ "$_N" -le 255 ] 2>/dev/null || return 1; done
+    return 0
+  fi
   [[ "$_ADDR" =~ ^[0-9a-fA-F:]+$ && "$_ADDR" =~ : ]] && return 0
   # 域名标签允许中间下划线（如 test_ipv4.example.com 这类 DDNS/测试域名），首尾仍限定字母数字
   [[ "$_ADDR" =~ ^[a-zA-Z0-9]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?)+$ ]] && return 0
@@ -4824,11 +4883,8 @@ resolve_argo_for_protocols() {
   return 0
 }
 
-# 在脚本限制的端口范围内（MIN_PORT-MAX_PORT）随机找一个未被系统占用的端口。
-# 逻辑统一为数组承载候选端口：一次性随机生成 16 个端口装入数组，
-# 逐个用 ss -nltp 探测占用情况，返回第一个空闲端口；全部占用则返回 1。
-# 用两次 RANDOM 组合成 0-65535 的随机值再取模，避免单次 RANDOM(0-32767) 无法覆盖完整范围。
-# 供 nginx 默认端口（input_nginx_port）与 clash_api 端口（find_free_api_port）共用。
+# 在 MIN_PORT-MAX_PORT 内随机找一个空闲端口：一次生成 16 个候选逐个 ss 探测，全占满则返回 1；
+# 两次 RANDOM 组合成 0-65535 再取模，避免单次 RANDOM(0-32767) 覆盖不全。
 find_free_port() {
   local CAND=() SPAN=$((MAX_PORT - MIN_PORT + 1)) IDX PORT
   for IDX in $(seq 1 16); do
@@ -4849,10 +4905,8 @@ find_free_api_port() {
   echo "$PORT"
 }
 
-# 获取 /connections 流量数据并缓存到全局变量 STATS_JSON（静默降级：任一前置不满足即返回 1）
-# clash_api 由官方二进制默认编译（with_clash_api），无需版本门控；
-# /connections 返回 { downloadTotal, uploadTotal, connections: [...] }，
-# downloadTotal / uploadTotal 为进程生命周期累计值
+# 获取 /connections 流量数据并缓存到 STATS_JSON（静默降级：任一前置不满足即返回 1）。
+# clash_api 由官方二进制默认编译无需版本门控；downloadTotal / uploadTotal 是进程生命周期累计值。
 ensure_stats_data() {
   [ -n "$STATS_JSON" ] && return 0
   [ "${STATUS[0]}" != "$(text 28)" ] && return 1   # Sing-box 未运行
@@ -5003,11 +5057,8 @@ EOF
 }
 EOF
 
-  # 生成缓存文件 + clash_api 流量统计。clash_api 是官方二进制默认编译功能
-  # （with_clash_api 在 DEFAULT_BUILD_TAGS 中），无版本门控；无需枚举
-  # inbound/outbound tag（clash_api 默认统计所有流量）。
-  # 新装场景（generate_sing_box_base_conf 由 sing-box_json 首次调用）inbound 尚未生成
-  # 也不影响 clash_api 注入，此处统一直接写入。
+  # 生成缓存文件 + clash_api 流量统计：clash_api 为官方二进制默认编译（无版本门控），统计全部流量，
+  # 无需枚举 tag，新装场景 inbound 未生成也不影响注入。
   CLASH_API_PORT=$(find_free_api_port)
   cat > ${WORK_DIR}/conf/04_experimental.json << EOF
 {
@@ -5050,7 +5101,7 @@ EOF
 }
 EOF
 
-  # 专门给 sing-box 内部组件发 HTTP 请求用，比如这些场景会用到它：下载远程 rule_set：.srs 规则文件，ACME 申请证书，Cloudflare Origin CA 证书提供器，DERP / Tailscale 相关 HTTP 请求
+  # 供 sing-box 内部组件发 HTTP 请求：下载远程 rule_set(.srs)、ACME 申请证书、Cloudflare Origin CA、DERP/Tailscale
   cat > ${WORK_DIR}/conf/07_http_clients.json << EOF
 {
     "http_clients": [
@@ -5076,7 +5127,7 @@ sing-box_json() {
     generate_sing_box_base_conf
   fi
 
-  # 生成 Reality 公私钥，第一次安装的时候，如有指定的私钥，则使用该私钥及生成对应的公钥；如没有指定私钥则使用新生成的；添加协议的时，使用相应数组里的第一个非空值，如全空则像第一次安装那样使用新生成的
+  # Reality 密钥：首次安装用指定私钥（无则新生成）；添加协议时取数组第一个非空值，全空则新生成
   if [ "$IS_CHANGE" != 'change' ] && [ -n "$REALITY_PRIVATE" ] && ! [[ "$REALITY_PRIVATE" =~ ^[A-Za-z0-9_-]{43}$ ]]; then
     error "\n $(text 114) \n"
   fi
@@ -5896,19 +5947,14 @@ fetch_nodes_value() {
   # 如有临时 Argo Tunnel，仅在服务未运行或域名尚未取得时启动 / 获取域名。
   ensure_quicktunnel_domain
 
-  # 获取 UUID_CONFIRM（从 JSON 配置文件读取，不依赖 nginx）
-  # 如 UUID_CONFIRM 已有值（例如上层已交互输入），跳过 JSON 读取，避免重复弹窗
-  # 读取优先级：psk → uuid/id → password；password 还必须通过下方 UUID 格式校验
+  # 获取 UUID_CONFIRM（从 JSON 读取，不依赖 nginx）；已有值则跳过，优先级 psk → uuid/id → password
   [ -z "$UUID_CONFIRM" ] && UUID_CONFIRM=$(awk -F '"' '/"psk"[[:space:]]*:[[:space:]]*"/ && !psk {psk=$4} /"uuid"[[:space:]]*:[[:space:]]*"/ && !uuid {uuid=$4} /"id"[[:space:]]*:[[:space:]]*"/ && !uuid {uuid=$4} /"password"[[:space:]]*:[[:space:]]*"/ && !password {password=$4} END {print psk ? psk : (uuid ? uuid : password)}' ${WORK_DIR}/conf/*_inbounds.json 2>/dev/null)
   # 仅接受 UUID 格式，避免把 Shadowsocks 等协议的独立 password 当成全局 UUID
   [[ "${UUID_CONFIRM,,}" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ ]] || unset UUID_CONFIRM
-  # JSON 中提取不到时，尝试从 nginx.conf 提取订阅 / WS 路径段（订阅开启 / 关闭时 nginx.conf 一定含有 UUID；
-  # 用 sed 抓路径段而非 match 量词正则，兼容 BusyBox / mawk）
+  # JSON 里取不到时改从 nginx.conf 抓路径段（用 sed 而非 match 量词正则，兼容 BusyBox / mawk）
   [ -z "$UUID_CONFIRM" ] && [ -s "${WORK_DIR}/nginx.conf" ] && \
     UUID_CONFIRM=$(sed -n 's#.*location ~ \^/\([^/]*\)/auto.*#\1#p; s#.*location /\([^/]*\)-vmess.*#\1#p; s#.*location /\([^/]*\)-vless.*#\1#p' ${WORK_DIR}/nginx.conf 2>/dev/null | sed -n '1p')
-  # 提取不到时，仅在安装相关流程走交互式输入；其余只读流程（如 sb -n 查看节点信息）用随机 UUID 兜底，避免无谓弹窗
-  # 说明：部分协议使用独立生成的 password，UUID 格式校验后仍为空；
-  #       此时导出节点信息不需要 UUID，不应阻塞用户交互
+  # 提取不到时仅在安装流程交互输入；只读流程（如 sb -n）用随机 UUID 兜底，避免无谓弹窗。
   if [ -z "$UUID_CONFIRM" ]; then
     if [ "$IS_INSTALL" = 'install' ] || [ "$IS_FAST_INSTALL" = 'is_fast_install' ] || [ "$NONINTERACTIVE_INSTALL" = 'noninteractive_install' ]; then
       input_uuid
@@ -5984,10 +6030,7 @@ fetch_nodes_value() {
   # 获取 Snell v6 key-value
   [ -s ${WORK_DIR}/conf/*_${NODE_TAG[12]}_inbounds.json ] && local JSON=$(cat ${WORK_DIR}/conf/*_${NODE_TAG[12]}_inbounds.json) && NODE_NAME[23]=$(sed -n "s/.*\"tag\":\"\(.*\) ${NODE_TAG[12]}.*/\1/p" <<< "$JSON") && PORT_SNELL=$(sed -n 's/.*"listen_port":\([0-9]\+\),/\1/gp' <<< "$JSON") && UUID[23]=$(sed -n 's/.*"psk"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' <<< "$JSON")
 
-  # 兜底：极早期版本 04_experimental.json 无 clash_api（cache_file-only），补全注入。
-  # 同时剥离可能残留的 v2ray_api（官方 release 二进制默认不编译该功能，
-  # 若旧版脚本已注入会在启动时报 "v2ray api is not included in this build"）。
-  # 升级/change 场景 generate_sing_box_base_conf 已统一写入 clash_api，这里无需重复。
+  # 兜底：极早期版本无 clash_api 时补全注入，同时剥离残留的 v2ray_api（官方二进制未编译，会导致启动失败）。
   if ! grep -q 'clash_api' ${WORK_DIR}/conf/04_experimental.json 2>/dev/null; then
     CLASH_API_PORT=$(find_free_api_port)
     local EXP_JSON=$(cat ${WORK_DIR}/conf/04_experimental.json)
@@ -6029,13 +6072,12 @@ fetch_quicktunnel_domain() {
 # 确保临时隧道已运行并取得当前域名。已运行的隧道直接复用域名，避免重复探测和启停。
 ensure_quicktunnel_domain() {
   [ "$IS_INSTALL" != 'dynamic_template' ] || return 0
-  [ -s "${ARGO_DAEMON_FILE}" ] && grep -q '\--url' "${ARGO_DAEMON_FILE}" 2>/dev/null || return 0
+  [ -s "${ARGO_DAEMON_FILE}" ] && grep -qe '--url' "${ARGO_DAEMON_FILE}" 2>/dev/null || return 0
   [ "$ARGO_RUNNING" = 'true' ] && [ -n "$ARGO_DOMAIN" ] && return 0
 
   if [ "$ARGO_RUNNING" != 'true' ]; then
     cmd_systemctl enable argo
-    sleep 2
-    if service_is_active argo; then
+    if wait_service_active argo 15; then
       ARGO_RUNNING=true
       STATUS[1]=$(text 28)
     else
@@ -6113,8 +6155,8 @@ install_sing-box() {
   # 系统启动 sing-box 服务
   cmd_systemctl enable sing-box
 
-  # 等待服务启动
-  sleep 2
+  # 等待服务真正 running（避免 activating auto-restart 阶段被误判为启动失败）
+  wait_service_active sing-box 10
 
   # 处理防火墙相关端口
   sync_firewall_rules
@@ -6130,7 +6172,7 @@ install_sing-box() {
       dynamic_install_reason="$(text 206)"
       rollback_dynamic_subscription_on_install
       cmd_systemctl restart sing-box
-      if cmd_systemctl status sing-box &>/dev/null; then
+      if wait_service_active sing-box 10; then
         STATUS[0]=$(text 28)
         info "\n Sing-box $(text 28) $(text 37) \n"
       else
@@ -6157,7 +6199,8 @@ install_sing-box() {
   if [ -s ${ARGO_DAEMON_FILE} ]; then
     cmd_systemctl enable argo
 
-    sleep 2
+    # 等待服务真正 running（cloudflared 首次连 edge 较慢，auto-restart 期间 is-active 为假）
+    wait_service_active argo 15
 
     # 检查 Argo 服务是否成功启动
     if cmd_systemctl status argo &>/dev/null; then
@@ -6166,15 +6209,15 @@ install_sing-box() {
       info "\n Argo $(text 28) $(text 37) \n"
     else
       STATUS[1]=$(text 27)
-      warning "\n Argo $(text 27) $(text 38) \n"
+      warning "\n Argo $(text 28) $(text 38) \n"
       # 如果启动失败，再尝试重启一次。
       cmd_systemctl restart argo
-      if cmd_systemctl status argo &>/dev/null; then
+      if wait_service_active argo 15; then
         ARGO_RUNNING=true
         STATUS[1]=$(text 28)
         info "\n Argo $(text 28) $(text 37) \n"
       else
-        error "\n Argo $(text 27) $(text 38) \n"
+        error "\n Argo $(text 28) $(text 38) \n"
       fi
     fi
   fi
@@ -6239,9 +6282,8 @@ export_list() {
     SB_NODE_ORDER[sb_j+1]=$sb_key_idx
   done
 
-  # 把已按固定次序拼好的订阅字符串切成节点块，再按 SB_NODE_ORDER 重排。
-  # 各格式的注释/分隔线最终都会被 sed 过滤，这里只保证节点块同步移动。
-  # node_ids：该格式实际输出的节点下标（对应 SB_PORT）；clash/proxies 不输出 naive(11)。
+  # 把已按固定次序拼好的订阅串切成节点块，再按 SB_NODE_ORDER 重排；各格式的注释/分隔线由 sed 过滤。
+  # node_ids：该格式实际输出的节点下标（对应 SB_PORT），clash/proxies 不输出 naive(11)。
   local SB_ALL_NODE_IDS='0 1 2 3 4 5 6 7 8 9 10 11 12'
   local SB_CLASH_NODE_IDS='0 1 2 3 4 5 6 7 8 9 10 12'
   _sb_reorder_chunks() {
@@ -6306,9 +6348,8 @@ export_list() {
     done
   }
 
-  # 动态模板模式（IS_INSTALL=dynamic_template）：复用整套渲染逻辑，但把三件套
-  # 替换成占位符、输出目录指向只读模板目录，绝不触碰 ${WORK_DIR}/subscribe/* 与 list。
-  # 直连节点统一引用 SERVER_IP 系列；WS/CDN/Argo 用独立变量，天然不受影响。
+  # 动态模板模式（IS_INSTALL=dynamic_template）：复用整套渲染逻辑，把三件套换成占位符、
+  # 输出目录指向只读模板目录，绝不触碰 ${WORK_DIR}/subscribe/* 与 list。
   if [ "$IS_INSTALL" = 'dynamic_template' ]; then
     SERVER_IP="$DYNAMIC_HOST_TOKEN"
     SERVER_IP_1="$DYNAMIC_URI_HOST_TOKEN"
@@ -6347,7 +6388,7 @@ export_list() {
   # 如果使用 Json 或者 Token Argo，则使用加密的而且是固定的 Argo 隧道域名，否则使用 IP:PORT 的 http 服务
   [[ "$ARGO_TYPE" = 'is_token_argo' || "$ARGO_TYPE" = 'is_json_argo' ]] && SUBSCRIBE_ADDRESS="https://$ARGO_DOMAIN" || SUBSCRIBE_ADDRESS="http://${SERVER_IP_1}:${PORT_NGINX}"
 
-  # v1.3.0 (2025.11.10)及之后 reality 使用 xtls-rprx-vision 流控替代多路复用 multiplex，但为了兼容旧版本已安装的客户端 URI，在这里作判断
+  # v1.3.0 起 reality 用 xtls-rprx-vision 替代 multiplex，此处作判断以兼容旧版客户端已生成的 URI
   if [ -n "$PORT_XTLS_REALITY" ]; then
     local FLOW="$(awk -F '"' '/"flow"/{print $4}' ${WORK_DIR}/conf/*_${NODE_TAG[0]}_inbounds.json)"
 
@@ -6358,7 +6399,7 @@ export_list() {
     fi
   fi
 
-  # 获取自签证书指纹。origin rules 或者 argo 回源的是由 Google Trust Services（谷歌信任服务）作为中间 CA（CN=WE1）签发，受信任的证书（非自签名）
+  # 自签证书指纹：origin rules / argo 回源用的是 Google Trust Services（CN=WE1）签发的受信任证书
   local SELF_SIGNED_FINGERPRINT_SHA256=$(openssl x509 -fingerprint -noout -sha256 -in ${WORK_DIR}/cert/cert.pem | awk -F '=' '{print $NF}')
   local SELF_SIGNED_FINGERPRINT_BASE64=$(openssl x509 -in ${WORK_DIR}/cert/cert.pem -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl enc -base64)
 
@@ -7180,7 +7221,7 @@ change_protocols() {
   # 检查服务器 IP
   check_system_ip
 
-  # 查找已安装的协议，并遍历其在所有协议列表中的名称，获取协议名后存放在 EXISTED_PROTOCOLS; 没有的协议存放在 NOT_EXISTED_PROTOCOLS
+  # 查已安装协议：EXISTED_PROTOCOLS 存命中的协议名，NOT_EXISTED_PROTOCOLS 存取不到的
   INSTALLED_PROTOCOLS_LIST=$(awk -F '"' '/"tag":/{print $4}' ${WORK_DIR}/conf/*_inbounds.json 2>/dev/null | grep -v 'shadowtls-in' | awk '{print $NF}')
   for f in ${!NODE_TAG[@]}; do [[ $INSTALLED_PROTOCOLS_LIST =~ "${NODE_TAG[f]}" ]] && EXISTED_PROTOCOLS+=("${PROTOCOL_LIST[f]}") || NOT_EXISTED_PROTOCOLS+=("${PROTOCOL_LIST[f]}"); done
 
@@ -7648,34 +7689,47 @@ uninstall() {
 
 # 两者各自独立询问、独立升级：UPDATE[0]=Argo(cloudflared)，UPDATE[1]=Sing-box。
 version() {
+  # 版本变量按应用名隔离（ARGO_* / SB_*），下载处各用各的，天然不会串版本。
+  # LOCAL / ONLINE 只作 text 40 的显示占位：每段把对应变量映射进来，下一段直接覆盖。
+  local APP LOCAL ONLINE ARGO_ONLINE ARGO_LOCAL SB_ONLINE SB_LOCAL
+
   # Argo (cloudflared) 版本检测：仅在已部署 Argo（守护进程文件存在）时进行
-  local ARGO_ONLINE ARGO_LOCAL
   if [ -s ${ARGO_DAEMON_FILE} ]; then
-    ARGO_ONLINE=$(wget --no-check-certificate --tries=2 --timeout=10 -qO- "${GH_PROXY}https://api.github.com/repos/cloudflare/cloudflared/releases/latest" | grep "tag_name" | cut -d \" -f4)
+    ARGO_ONLINE=$(get_latest_version cloudflared)
     grep -q '.' <<< "$ARGO_ONLINE" || error " $(text 100) \n"
     ARGO_LOCAL=$(${WORK_DIR}/cloudflared -v | awk '{for (i=1; i<NF; i++) if ($i=="version") {print $(i+1); exit}}')
-    local APP=Argo LOCAL="$ARGO_LOCAL" ONLINE="$ARGO_ONLINE"
+    APP=Argo LOCAL="$ARGO_LOCAL" ONLINE="$ARGO_ONLINE"
     info "\n $(text 40) "
     [[ -n "$ARGO_ONLINE" && "$ARGO_ONLINE" != "$ARGO_LOCAL" ]] && reading "\n $(text 9) " UPDATE[0] || info " $(text 41) "
   fi
 
   # Sing-box 版本检测
-  local ONLINE=$(get_sing_box_version)
-  grep -q '.' <<< "$ONLINE" || error " $(text 100) \n"
-  local LOCAL=$(${WORK_DIR}/sing-box version | awk '/version/{print $NF}')
-  local APP=Sing-box && info "\n $(text 40) "
-  [[ -n "$ONLINE" && "$ONLINE" != "$LOCAL" ]] && reading "\n $(text 9) " UPDATE[1] || info " $(text 41) "
+  SB_ONLINE=$(get_latest_version sing-box)
+  grep -q '.' <<< "$SB_ONLINE" || error " $(text 100) \n"
+  SB_LOCAL=$(${WORK_DIR}/sing-box version | awk '/version/{print $NF}')
+  APP=Sing-box LOCAL="$SB_LOCAL" ONLINE="$SB_ONLINE"
+  info "\n $(text 40) "
+  [[ -n "$SB_ONLINE" && "$SB_ONLINE" != "$SB_LOCAL" ]] && reading "\n $(text 9) " UPDATE[1] || info " $(text 41) "
 
   [[ "${UPDATE[*],,}" =~ y ]] && check_system_info
 
   # 升级 Argo (cloudflared)
   if [ "${UPDATE[0],,}" = 'y' ]; then
-    wget --no-check-certificate --continue --tries=2 --timeout=10 -qO $TEMP_DIR/cloudflared ${GH_PROXY}https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$ARGO_ARCH 2>/dev/null
+    # 按探测到的版本号精确下载，而不是 latest/download：否则用户确认升级后可能又拿到另一个版本，
+    # 且 /version 里显示的「最新版本」与实际装上的不一致。失败自动重试（第 2 次起去掉代理直连）。
+    local ARGO_UP_URL ARGO_TRY
+    for ARGO_TRY in 1 2 3; do
+      rm -f "$TEMP_DIR/cloudflared"
+      ARGO_UP_URL="${GH_PROXY}https://github.com/cloudflare/cloudflared/releases/download/${ARGO_ONLINE}/cloudflared-linux-$ARGO_ARCH"
+      [ "$ARGO_TRY" -ge 2 ] && ARGO_UP_URL="https://github.com/cloudflare/cloudflared/releases/download/${ARGO_ONLINE}/cloudflared-linux-$ARGO_ARCH"
+      wget --no-check-certificate -qO "$TEMP_DIR/cloudflared" "$ARGO_UP_URL" 2>/dev/null || { sleep 3; continue; }
+      [ -s "$TEMP_DIR/cloudflared" ] && break || { rm -f "$TEMP_DIR/cloudflared"; sleep 3; }
+    done
     if [ -s $TEMP_DIR/cloudflared ]; then
       cmd_systemctl disable argo
       chmod +x $TEMP_DIR/cloudflared && mv $TEMP_DIR/cloudflared ${WORK_DIR}/cloudflared
       cmd_systemctl enable argo
-      cmd_systemctl status argo &>/dev/null && info " Argo $(text 28) $(text 37)" || error " Argo $(text 28) $(text 38) "
+      wait_service_active argo 15 && info " Argo $(text 28) $(text 37)" || error " Argo $(text 28) $(text 38) "
     else
       local APP=Argo && error "\n $(text 195) "
     fi
@@ -7683,23 +7737,23 @@ version() {
 
   # 升级 Sing-box
   if [ "${UPDATE[1],,}" = 'y' ]; then
-    # 先下载到临时文件并校验完整性，避免中断导致损坏的压缩包直接喂给 tar 报错；失败自动重试（第2次起去掉代理直连）
+    # 先下到临时文件并校验完整性，避免中断产生坏包直接喂给 tar；失败自动重试（第 2 次起直连）
     # 直接使用文件路径，仅保留 URL 切换变量、循环计数变量
     local SB_UP_URL UP_TRY
     for UP_TRY in 1 2 3; do
-      rm -f "$TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH.tar.gz" "$TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH"
-      SB_UP_URL="${GH_PROXY}https://github.com/SagerNet/sing-box/releases/download/v$ONLINE/sing-box-$ONLINE-linux-$SING_BOX_ARCH.tar.gz"
-      [ "$UP_TRY" -ge 2 ] && SB_UP_URL="https://github.com/SagerNet/sing-box/releases/download/v$ONLINE/sing-box-$ONLINE-linux-$SING_BOX_ARCH.tar.gz"
-      wget --no-check-certificate --continue --tries=2 --timeout=10 -qO "$TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH.tar.gz" "$SB_UP_URL" 2>/dev/null || { sleep 3; continue; }
-      [ -s "$TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH.tar.gz" ] || { sleep 3; continue; }
-      tar xz -C "$TEMP_DIR" -f "$TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH.tar.gz" "sing-box-$ONLINE-linux-$SING_BOX_ARCH/sing-box" 2>/dev/null || { sleep 3; continue; }
-      [ -s "$TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH/sing-box" ] || { sleep 3; continue; }
-      rm -f "$TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH.tar.gz"
+      rm -f "$TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH.tar.gz" "$TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH"
+      SB_UP_URL="${GH_PROXY}https://github.com/SagerNet/sing-box/releases/download/v${SB_ONLINE}/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH.tar.gz"
+      [ "$UP_TRY" -ge 2 ] && SB_UP_URL="https://github.com/SagerNet/sing-box/releases/download/v${SB_ONLINE}/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH.tar.gz"
+      wget --no-check-certificate --continue --tries=2 --timeout=10 -qO "$TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH.tar.gz" "$SB_UP_URL" 2>/dev/null || { sleep 3; continue; }
+      [ -s "$TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH.tar.gz" ] || { sleep 3; continue; }
+      tar xz -C "$TEMP_DIR" -f "$TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH.tar.gz" "sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH/sing-box" 2>/dev/null || { sleep 3; continue; }
+      [ -s "$TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH/sing-box" ] || { sleep 3; continue; }
+      rm -f "$TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH.tar.gz"
       break
     done
 
-    [ -s "$TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH/sing-box" ] || error "\n $(text 42) \n"
-    if ! $TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH/sing-box check -C ${WORK_DIR}/conf >/dev/null; then
+    [ -s "$TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH/sing-box" ] || error "\n $(text 42) \n"
+    if ! $TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH/sing-box check -C ${WORK_DIR}/conf >/dev/null; then
       warning "\n $(text 54) " && reading "\n $(text 111) " UPDATE_CONFIG
       [ "${UPDATE_CONFIG,,}" = 'n' ] && exit 1
 
@@ -7714,7 +7768,7 @@ version() {
       done
       generate_sing_box_base_conf
 
-      if ! $TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH/sing-box check -C ${WORK_DIR}/conf >/dev/null; then
+      if ! $TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH/sing-box check -C ${WORK_DIR}/conf >/dev/null; then
         for i in $(ls ${WORK_DIR}/conf/0*.bak); do
           mv $i ${i%%.bak}
         done
@@ -7729,12 +7783,11 @@ version() {
     hint "\n $(text 102) \n"
 
     # 安装新版本
-    chmod +x $TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH/sing-box && mv $TEMP_DIR/sing-box-$ONLINE-linux-$SING_BOX_ARCH/sing-box ${WORK_DIR}/sing-box
+    chmod +x $TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH/sing-box && mv $TEMP_DIR/sing-box-${SB_ONLINE}-linux-$SING_BOX_ARCH/sing-box ${WORK_DIR}/sing-box
     cmd_systemctl enable sing-box
-    sleep 2
 
-    # 检查新版本是否成功运行
-    if cmd_systemctl status sing-box &>/dev/null; then
+    # 检查新版本是否成功运行（等待真正 running，避免 auto-restart 窗口误判）
+    if wait_service_active sing-box 10; then
       # 新版本运行成功，删除备份
       rm -f ${WORK_DIR}/sing-box.bak ${WORK_DIR}/conf/*.bak
       info "\n $(text 103) \n"
@@ -7744,14 +7797,13 @@ version() {
       mv ${WORK_DIR}/sing-box.bak ${WORK_DIR}/sing-box
       rm -f ${WORK_DIR}/conf/*.bak
       cmd_systemctl enable sing-box
-      sleep 2
 
-      cmd_systemctl status sing-box &>/dev/null && info "\n $(text 105) \n" || error "\n $(text 106) \n"
+      wait_service_active sing-box 10 && info "\n $(text 105) \n" || error "\n $(text 106) \n"
     fi
   fi
 
-  # 全部升级完成后统一处理：仅当升级过 Argo 且当前是临时隧道（--url）时，重启后隧道域名会变化，需重新获取并刷新节点信息；未升级 Argo 或为固定隧道（Token / Json）时域名不变，无需处理
-  if [ "${UPDATE[0],,}" = 'y' ] && grep -qs '\--url' ${ARGO_DAEMON_FILE} && cmd_systemctl status argo &>/dev/null; then
+  # 升级完成后：仅当升级过 Argo 且当前为临时隧道时，域名会变，需重取并刷新节点信息（固定隧道不变）
+  if [ "${UPDATE[0],,}" = 'y' ] && grep -qse '--url' ${ARGO_DAEMON_FILE} && cmd_systemctl status argo &>/dev/null; then
     fetch_quicktunnel_domain
     export_list
   fi
@@ -7782,8 +7834,7 @@ menu_setting() {
     } ||
     ACTION[2]() {
       cmd_systemctl enable sing-box
-      sleep 2
-      cmd_systemctl status sing-box &>/dev/null && info "\n Sing-box $(text 28) $(text 37) \n" || error "\n Sing-box $(text 28) $(text 38) \n"
+      wait_service_active sing-box 10 && info "\n Sing-box $(text 28) $(text 37) \n" || error "\n Sing-box $(text 28) $(text 38) \n"
     }
 
     [ "${STATUS[1]}" = "$(text 28)" ] &&
@@ -7793,9 +7844,9 @@ menu_setting() {
     } ||
     ACTION[3]() {
       cmd_systemctl enable argo
-      sleep 2
-      cmd_systemctl status argo &>/dev/null &&  info "\n Argo $(text 28) $(text 37) \n" || error "\n Argo $(text 28) $(text 38) \n"
-      grep -qs '\--url' ${ARGO_DAEMON_FILE} && fetch_quicktunnel_domain && export_list
+      # cloudflared 首次连 edge 较慢，给足等待时间
+      wait_service_active argo 15 &&  info "\n Argo $(text 28) $(text 37) \n" || error "\n Argo $(text 28) $(text 38) \n"
+      grep -qse '--url' ${ARGO_DAEMON_FILE} && fetch_quicktunnel_domain && export_list
     }
 
     ACTION[4]() { change_argo; exit; }
@@ -7889,9 +7940,7 @@ statistics_of_run_times update sing-box.sh 2>/dev/null
 # 卸载模式跳过：块内含服务重载 / kill -HUP，对即将删除的服务做无意义操作
 [ "$IS_UNINSTALL" != 'is_uninstall' ] && \
 if [ -x "$WORK_DIR/jq" ] && [ -s "$WORK_DIR/conf/04_experimental.json" ] && [ -x "$WORK_DIR/sing-box" ] && [[ "$(date +%Y%m%d)" < "20261231" ]]; then
-  # 旧版本 04_experimental.json 可能缺 clash_api、或含 v2ray_api（旧版脚本注入的）。
-  # clash_api 是官方 release 二进制默认编译功能（with_clash_api），直接补全；
-  # v2ray_api 官方 release 二进制默认不编译，残留会导致启动失败，必须剥离。
+  # 旧版本可能缺 clash_api 或含 v2ray_api：前者直接补全，后者官方二进制未编译、残留会导致启动失败必须剥离。
   if ! grep -q 'clash_api' "$WORK_DIR/conf/04_experimental.json" || grep -q 'v2ray_api' "$WORK_DIR/conf/04_experimental.json"; then
     API_PORT=$(find_free_api_port)
     if grep -q 'clash_api' "$WORK_DIR/conf/04_experimental.json"; then
@@ -7906,10 +7955,8 @@ if [ -x "$WORK_DIR/jq" ] && [ -s "$WORK_DIR/conf/04_experimental.json" ] && [ -x
       ' > "$TEMP_DIR/exp_clash_api_tmp.json" 2>/dev/null
     fi
     [ -s "$TEMP_DIR/exp_clash_api_tmp.json" ] && mv "$TEMP_DIR/exp_clash_api_tmp.json" "$WORK_DIR/conf/04_experimental.json" && {
-      # 修改了 experimental 配置，用 SIGHUP 热加载使 API 监听生效（PID 不变，SSH 连接不断）。
-      # 此处在 check_system_info() 之前（SYSTEM 未设置）且 select_language() 之前（L 未设置），
-      # 注意：不能调用 cmd_systemctl reload——其成功分支会调用 info/text（nameref 依赖 L），
-      # 与 Alpine 分支直接 kill -HUP 对称。前台同步执行确保信号送达（SIGHUP 不断连 SSH）。
+      # 改完 experimental 用 SIGHUP 热加载使 API 生效（PID 不变、SSH 不断）。此处在 SYSTEM / L 均未设置之前，
+      # 故不能走 cmd_systemctl reload（其成功分支调 info/text 依赖 L），直接 kill -HUP 与 Alpine 分支对称。
       if [ -d /run/openrc ] || command -v rc-service >/dev/null 2>&1; then
         # Alpine：kill -HUP 主进程（与 cmd_systemctl reload 的 Alpine 分支一致）；PID 不存在时降级 restart。
         SB_PID=$(cat /var/run/sing-box.pid 2>/dev/null)
@@ -8009,9 +8056,8 @@ select_language
 check_system_info
 check_brutal
 
-# 可以是 Key Value 或者 Key=Value 的形式。传参时，
-# 传参处理1: 把所有的 = 变为空格，但保留 =" ，因为 Json TunnelSecret 是 =" 结尾的，如 {"AccountTag":"9cc9e3e4d8f29d2a02e297f14f20513a","TunnelSecret":"6AYfKBOoNlPiTAuWg64ZwujsNuERpWLm6pPJ2qpN8PM=","TunnelID":"1ac55430-f4dc-47d5-a850-bdce824c4101"}
-# 传参处理2: 去掉 sudo cloudflared service install ，以方便用户输入 Token 并能正确读取真正的以 ey 开头的 Value
+# 支持 Key Value 与 Key=Value：把所有 = 变空格但保留 ="（Json TunnelSecret 以 =" 结尾）；
+# 并去掉 "sudo cloudflared service install" 前缀，便于直接粘贴 Token 且能正确取到 ey 开头的 Value。
 ALL_PARAMETER=($(sed -E 's/(-c|-e|-f|-C|-E|-F) //; s/=([^"])/ \1/g; s/sudo cloudflared service install //' <<< $*))
 # 传参处理，无交互快速安装参数
 for z in ${!ALL_PARAMETER[@]}; do
@@ -8029,8 +8075,7 @@ for z in ${!ALL_PARAMETER[@]}; do
         cmd_systemctl status sing-box &>/dev/null && error "\n Sing-box $(text 27) $(text 38) \n" || info "\n Sing-box $(text 27) $(text 37) \n"
       elif [ "${STATUS[0]}" = "$(text 27)" ]; then
         cmd_systemctl enable sing-box
-        sleep 2
-        cmd_systemctl status sing-box &>/dev/null && info "\n Sing-box $(text 28) $(text 37) \n" || error "\n Sing-box $(text 28) $(text 38) \n"
+        wait_service_active sing-box 10 && info "\n Sing-box $(text 28) $(text 37) \n" || error "\n Sing-box $(text 28) $(text 38) \n"
       fi
       exit 0
       ;;
@@ -8043,9 +8088,8 @@ for z in ${!ALL_PARAMETER[@]}; do
         cmd_systemctl status argo &>/dev/null && error "\n Argo $(text 27) $(text 38) \n" || info "\n Argo $(text 27) $(text 37) \n"
       elif [ "${STATUS[1]}" = "$(text 27)" ]; then
         cmd_systemctl enable argo
-        sleep 2
-        cmd_systemctl status argo &>/dev/null && info "\n Argo $(text 28) $(text 37) \n" || error "\n Argo $(text 28) $(text 38) \n"
-        grep -qs '\--url' ${ARGO_DAEMON_FILE} && fetch_quicktunnel_domain && export_list
+        wait_service_active argo 15 && info "\n Argo $(text 28) $(text 37) \n" || error "\n Argo $(text 28) $(text 38) \n"
+        grep -qse '--url' ${ARGO_DAEMON_FILE} && fetch_quicktunnel_domain && export_list
       fi
       exit 0
       ;;
