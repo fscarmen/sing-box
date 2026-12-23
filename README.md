@@ -25,6 +25,8 @@
 
 * * *
 ## 1.更新信息
+2026.12.23 v1.3.33 Quick tunnel domain watcher: for ad-hoc (trycloudflare.com) tunnels, the argo daemon now runs a built-in watcher that detects the domain change after a cloudflared restart and refreshes the subscription automatically (sb -n) within 30s, no manual action needed; the watcher lifecycle follows the argo service and is removed when switching to token/Json tunnels; existing installs using a quick tunnel need a reinstall to get this feature; 临时隧道域名守护：临时隧道（trycloudflare.com）在 argo 守护内嵌 watch，cloudflared 重启导致域名变化后 30 秒内自动刷新订阅（sb -n），无需手动干预；watch 跟随 argo 服务开停，切换到 Token/Json 隧道后自动移除；旧版本使用临时隧道的用户需重装以获得该功能
+
 2026.12.10 v1.3.32 Support changing the nginx port in `sb -d`: the Cloudflare tunnel origin, subscription and WebSocket nodes follow the new port; try / Json tunnels sync the origin and restart argo automatically, token tunnels prompt the Cloudflare dashboard; 支持 -d 修改 nginx 端口：Cloudflare 隧道回源、订阅与 WebSocket 节点随之更新，临时 / Json 隧道自动同步回源并重启 argo，Token 隧道提示在 Cloudflare 面板修改
 
 2026.11.17 v1.3.31 1. Add dynamic subscription (render subscription by request Host): a post-install feature, available via `sb -d` only after a fresh install with subscription enabled. Direct node servers follow the access address (IPv4/IPv6/Domain/Tunnel), supporting multi-IP servers and IPv6 address pools; 2. Add the `--SUBSCRIBE` installation argument (`true`=enable subscriptions (default), `false`=disable subscriptions, `dynamic`=enable subscriptions and enable dynamic subscription immediately after installation); the `SUBSCRIBE` setting in the `-f` configuration file works the same way; 3. Add TLS and SNI to VMess client configurations for Clash, V2rayN, Throne, ShadowRocket and sing-box clients; 新增动态订阅（按请求 Host 实时渲染）：安装后功能，需先完成新安装并开启订阅，再通过 `sb -d` 添加；直连节点 server 跟随访问地址（IPv4/IPv6/域名/固定隧道），适配多 IP 机器与 IPv6 地址池; 2. 新增 `--SUBSCRIBE` 安装传参（三值：`true`=开启订阅（默认）、`false`=关闭、`dynamic`=开启订阅并安装后立即开启动态订阅），`-f` 配置文件中 `SUBSCRIBE` 同效; 3. VMess 客户端配置增加 TLS 和 SNI，覆盖 Clash、V2rayN、Throne、ShadowRocket 与 sing-box 客户端
@@ -718,6 +720,7 @@ services:
 |-- list                                     # 节点信息列表
 |-- sing-box                                 # sing-box 主程序
 |-- cloudflared                              # Argo tunnel 主程序
+|-- argo-watch.sh                            # 临时隧道域名守护脚本（临时隧道安装时生成）
 |-- tunnel.json                              # Argo tunnel Json 信息文件
 |-- tunnel.yml                               # Argo tunnel 配置文件
 |-- sb.sh                                    # 快捷方式脚本文件

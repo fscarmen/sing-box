@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # 当前脚本版本号
-VERSION='v1.3.32 (2026.12.10)'
+VERSION='v1.3.33 (2026.12.23)'
 
 # Github 反代加速代理
 GITHUB_PROXY=('https://ghproxy.lvedong.eu.org/' 'https://accel.cloudflare.nyc.mn/')
@@ -20,7 +20,7 @@ TLS_SERVER_DEFAULT=addons.mozilla.org
 PROTOCOL_LIST=("XTLS + reality" "hysteria2" "tuic" "ShadowTLS" "shadowsocks" "trojan" "vmess + ws" "vless + ws + tls" "H2 + reality" "gRPC + reality" "AnyTLS" "naive" "Snell v6")
 NODE_TAG=("xtls-reality" "hysteria2" "tuic" "ShadowTLS" "shadowsocks" "trojan" "vmess-ws" "vless-ws-tls" "h2-reality" "grpc-reality" "anytls" "naive" "snell-v6")
 CONSECUTIVE_PORTS=${#PROTOCOL_LIST[@]}
-CDN_DOMAIN=("openai.com" "staticdelivery.nexusmods.com" "www.shopify.com" "cdn.204910.best" "xin.usfox.qzz.io" "saas.sin.fan" "nrt.xxxxxxxx.nyc.mn" "cf.877771.xyz" "nrtcfdns.zone.id" "cloudflare-ip.mofashi.ltd")
+CDN_DOMAIN=("openai.com" "staticdelivery.nexusmods.com" "www.shopify.com" "cdn.204910.best" "xin.usfox.qzz.io" "saas.sin.fan" "nrt.xxxxxxxx.nyc.mn" "cf.877771.xyz" "nrtcfdns.zone.id" "cloudflare-ip.mofashi.ltd" "cfyx.aliyun.20237737.xyz")
 SUBSCRIBE_TEMPLATE="https://raw.githubusercontent.com/fscarmen/client_template/main"
 IP_API_NODES=('https://ip.cloudflare.now.cc' 'https://ip.cloudflare.nyc.mn')
 FINGER_PRINT='chrome'
@@ -59,8 +59,8 @@ mkdir -p "$TEMP_DIR"
 
 E[0]="Language:\n 1. English (default) \n 2. 简体中文"
 C[0]="${E[0]}"
-E[1]="1. [sb -d] supports setting an independent (non-consecutive) port for each protocol, only available after installation via [sb -d] so the install flow stays unchanged; 2. Dynamic Subscription: nginx renders the subscription in real time by request Host, so direct node servers follow the access address (IPv4/IPv6/Domain/Tunnel); WS/CDN/Argo nodes stay unchanged. Enable it after install with sb -d, or set SUBSCRIBE=dynamic / --SUBSCRIBE dynamic during installation; 3. Add TLS and SNI to VMess client configurations for Clash, V2rayN, Throne, ShadowRocket and sing-box clients; 4. Subscription nodes are sorted by each protocol's real listening port in ascending order, and ports are assigned in the order protocols are selected; 5. [sb -d] supports changing the nginx port: the Cloudflare tunnel origin, subscription and WebSocket nodes follow the new port; try / Json tunnels sync the origin and restart argo automatically, token tunnels prompt the Cloudflare dashboard."
-C[1]="1. [sb -d] 支持为各协议设置独立（非连续）端口，仅在安装后通过 [sb -d] 修改，不影响常规安装流程; 2. 动态订阅：nginx 按请求 Host 实时渲染，直连节点 server 跟随访问地址（IPv4/IPv6/域名/固定隧道），WS/CDN/Argo 节点保持原地址不变。可在安装后通过 sb -d 开启，也可在安装时设置 SUBSCRIBE=dynamic 或 --SUBSCRIBE dynamic; 3. VMess 客户端配置增加 TLS 和 SNI，覆盖 Clash、V2rayN、Throne、ShadowRocket 与 sing-box 客户端; 4. 订阅节点按各协议真实监听端口升序排列，端口按选择协议的顺序分配; 5. [sb -d] 支持修改 nginx 端口：Cloudflare 隧道回源、订阅与 WebSocket 节点随之更新，临时 / Json 隧道自动同步回源并重启 argo，Token 隧道提示在 Cloudflare 面板修改。"
+E[1]="1. Quick tunnel domain watcher: for ad-hoc (trycloudflare.com) tunnels, the argo daemon now runs a built-in watcher that detects the domain change after a cloudflared restart and refreshes the subscription automatically (sb -n) within 30s, no manual action needed; the watcher lifecycle follows the argo service and is removed when switching to token/Json tunnels; existing installs using a quick tunnel need a reinstall to get this feature; 2. [sb -d] supports setting an independent (non-consecutive) port for each protocol, only available after installation via [sb -d] so the install flow stays unchanged; 3. Dynamic Subscription: nginx renders the subscription in real time by request Host, so direct node servers follow the access address (IPv4/IPv6/Domain/Tunnel); WS/CDN/Argo nodes stay unchanged. Enable it after install with sb -d, or set SUBSCRIBE=dynamic / --SUBSCRIBE dynamic during installation; 4. Add TLS and SNI to VMess client configurations for Clash, V2rayN, Throne, ShadowRocket and sing-box clients; 5. Subscription nodes are sorted by each protocol's real listening port in ascending order, and ports are assigned in the order protocols are selected; 6. [sb -d] supports changing the nginx port: the Cloudflare tunnel origin, subscription and WebSocket nodes follow the new port; try / Json tunnels sync the origin and restart argo automatically, token tunnels prompt the Cloudflare dashboard."
+C[1]="1. 临时隧道域名守护：临时隧道（trycloudflare.com）在 argo 守护内嵌 watch，cloudflared 重启导致域名变化后 30 秒内自动刷新订阅（sb -n），无需手动干预；watch 跟随 argo 服务开停，切换到 Token/Json 隧道后自动移除；旧版本使用临时隧道的用户需重装以获得该功能; 2. [sb -d] 支持为各协议设置独立（非连续）端口，仅在安装后通过 [sb -d] 修改，不影响常规安装流程; 3. 动态订阅：nginx 按请求 Host 实时渲染，直连节点 server 跟随访问地址（IPv4/IPv6/域名/固定隧道），WS/CDN/Argo 节点保持原地址不变。可在安装后通过 sb -d 开启，也可在安装时设置 SUBSCRIBE=dynamic 或 --SUBSCRIBE dynamic; 4. VMess 客户端配置增加 TLS 和 SNI，覆盖 Clash、V2rayN、Throne、ShadowRocket 与 sing-box 客户端; 5. 订阅节点按各协议真实监听端口升序排列，端口按选择协议的顺序分配; 6. [sb -d] 支持修改 nginx 端口：Cloudflare 隧道回源、订阅与 WebSocket 节点随之更新，临时 / Json 隧道自动同步回源并重启 argo，Token 隧道提示在 Cloudflare 面板修改。"
 E[2]="Downloading Sing-box. Please wait a seconds ..."
 C[2]="下载 Sing-box 中，请稍等 ..."
 E[3]="Input errors up to 5 times.The script is aborted."
@@ -735,7 +735,7 @@ input_cdn() {
   echo ""
   unset CUSTOM_CDN PARSED_HOST PARSED_PORT
   for c in "${!CDN_DOMAIN[@]}"; do
-    hint " $(( c+1 )). ${CDN_DOMAIN[c]} "
+    hint " $(printf '%2d.' $(( c+1 ))) ${CDN_DOMAIN[c]} "
   done
 
   while true; do
@@ -2373,6 +2373,9 @@ change_argo() {
     * )
       exit 0
   esac
+
+  # 同步 watch（必须先于 enable argo，否则 unit 里旧 ExecStartPost 启动时又拉起一个 watch）
+  argo_watch_sync
 
   # 启用 Argo 服务
   cmd_systemctl enable argo
@@ -5084,10 +5087,6 @@ EOF
                 "address": "engage.cloudflareclient.com",
                 "port":2408,
                 "public_key":"bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
-                "allowed_ips": [
-                  "0.0.0.0/0",
-                  "::/0"
-                ],
                 "reserved":[
                     ${WARP_RESERVED[1]},
                     ${WARP_RESERVED[2]},
@@ -5975,7 +5974,90 @@ WantedBy=multi-user.target"
   fi
 }
 
-# Argo 生成守护进程文件
+# 按隧道类型注入/移除临时隧道域名 watch（--url 注入，固定隧道移除并清残留）；PID 变 = 域名变，
+# 运行期纯本地比对零网络；首轮比对 list 基准防重启后漏刷
+argo_watch_sync() {
+  [ -s "${ARGO_DAEMON_FILE}" ] || return 0
+  local HAS_URL=0
+  grep -qs -- '--url' "${ARGO_DAEMON_FILE}" && HAS_URL=1
+  if [ "$HAS_URL" = 1 ]; then
+  cat > ${WORK_DIR}/argo-watch.sh << EOF
+#!/bin/sh
+# Argo quick tunnel domain watch (auto-generated by sb, do not edit)
+
+WORK_DIR='${WORK_DIR}'
+REFRESH_CMD='/usr/bin/sb -n'
+
+run_watch() {
+  while :; do
+    sleep 30
+    PID=\$(ps -eo pid,args | awk -v d="\$WORK_DIR" '\$0 ~ d"/cloudflared" && \$0 ~ /--url/ {print \$1; exit}')
+    if [ -z "\$INITED" ]; then
+      # 首轮：比对 list 基准与实时域名，不同则 -n
+      INITED=1; PREV_PID=\$PID
+      if [ -n "\$PID" ]; then
+        ADDR=\$(ss -nltp 2>/dev/null | awk -v p="\$PID" '\$0 ~ "pid="p"," {print \$4; exit}')
+        ADDR=\$(printf '%s' "\$ADDR" | sed 's/^\\*:/127.0.0.1:/; s/^0\\.0\\.0\\.0:/127.0.0.1:/; s/^\\[::\\]:/127.0.0.1:/; s/^\\[::1\\]:/127.0.0.1:/')
+        CUR=\$(wget -T 3 -t 1 -qO- "http://\$ADDR/quicktunnel" 2>/dev/null | awk -F '"' '{print \$4}')
+        LIST_D=\$(grep -o '[a-zA-Z0-9-]*\\.trycloudflare\\.com' \${WORK_DIR}/list 2>/dev/null | head -n 1)
+        [ -n "\$LIST_D" ] && [ -n "\$CUR" ] && [ "\$LIST_D" != "\$CUR" ] && \$REFRESH_CMD >/dev/null 2>&1 </dev/null
+      fi
+    elif [ -n "\$PID" ] && [ "\$PID" != "\$PREV_PID" ]; then
+      # 换 PID：新域名已就绪，刷新一次
+      PREV_PID=\$PID
+      \$REFRESH_CMD >/dev/null 2>&1 </dev/null
+    elif [ -z "\$PID" ] && [ -n "\$PREV_PID" ]; then
+      # 进程死亡：清基准，等新 PID 触发
+      PREV_PID=''
+    fi
+  done
+}
+
+# systemd 后台派生后即退随 cgroup 回收；OpenRC 由 start_post 后台化写 pidfile
+case "\$1" in
+  systemd ) run_watch >/dev/null 2>&1 </dev/null & ;;
+  * ) run_watch ;;
+esac
+EOF
+  chmod +x ${WORK_DIR}/argo-watch.sh
+  fi
+  if [ "$SYSTEM" = 'Alpine' ]; then
+    # 先移除旧注入段（start_post 与 stop 的闭合区间），固定隧道恢复 OpenRC 默认 stop
+    sed -i '/^start_post()/,/^}/d; /^stop()/,/^}/d' "${ARGO_DAEMON_FILE}"
+    if [ "$HAS_URL" = 1 ]; then
+    cat >> "${ARGO_DAEMON_FILE}" << EOF
+
+start_post() {
+    /bin/sh ${WORK_DIR}/argo-watch.sh openrc >/dev/null 2>&1 &
+    echo \$! > /run/argo-watch.pid
+}
+
+stop() {
+    ebegin "Stopping \${RC_SVCNAME}"
+    start-stop-daemon --stop --quiet --pidfile /run/argo-watch.pid 2>/dev/null
+    rm -f /run/argo-watch.pid
+    start-stop-daemon --stop --pidfile "\$pidfile" --retry 5 2>/dev/null
+    rm -f "\$pidfile"
+    eend 0
+}
+EOF
+    fi
+  else
+    sed -i '/^ExecStartPost=/d' "${ARGO_DAEMON_FILE}"
+    [ "$HAS_URL" = 1 ] && sed -i "/^ExecStart=/a ExecStartPost=/bin/sh ${WORK_DIR}/argo-watch.sh systemd" "${ARGO_DAEMON_FILE}"
+    systemctl daemon-reload
+  fi
+  # 固定隧道时清残留 watch 进程与脚本（sync 可能在服务运行中被调用，删行杀不到已启动的进程）
+  if [ "$HAS_URL" != 1 ]; then
+    local WATCH_PID=$(ps -eo pid,args | awk -v f="${WORK_DIR}/argo-watch.sh" '$0 ~ f && $0 !~ /awk/ {print $1}')
+    [ -n "$WATCH_PID" ] && kill $WATCH_PID 2>/dev/null
+    rm -f /run/argo-watch.pid ${WORK_DIR}/argo-watch.sh
+  fi
+}
+
+# Argo 生成守护进程文件（systemd / OpenRC 双平台）。模板只含主进程；生成后统一交
+# argo_watch_sync 按 ARGO_DAEMON_FILE 实际启动参数（是否 --url）注入或移除 watch，
+# 避免 watch 行在两处拼接产生漂移。
 argo_systemd() {
   if [ "$SYSTEM" = 'Alpine' ]; then
     # 分离命令和参数
@@ -6029,8 +6111,8 @@ RestartSec=5s
 [Install]
 WantedBy=multi-user.target
 EOF
-    systemctl daemon-reload
   fi
+  argo_watch_sync
 }
 
 # 获取原有各协议的参数，先清空所有的 key-value
@@ -6129,21 +6211,6 @@ fetch_nodes_value() {
   # 获取 Snell v6 key-value
   [ -s ${WORK_DIR}/conf/*_${NODE_TAG[12]}_inbounds.json ] && local JSON=$(cat ${WORK_DIR}/conf/*_${NODE_TAG[12]}_inbounds.json) && NODE_NAME[23]=$(sed -n "s/.*\"tag\":\"\(.*\) ${NODE_TAG[12]}.*/\1/p" <<< "$JSON") && PORT_SNELL=$(sed -n 's/.*"listen_port":\([0-9]\+\),/\1/gp' <<< "$JSON") && UUID[23]=$(sed -n 's/.*"psk"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' <<< "$JSON")
 
-  # 兜底：极早期版本无 clash_api 时补全注入，同时剥离残留的 v2ray_api（官方二进制未编译，会导致启动失败）。
-  if ! grep -q 'clash_api' ${WORK_DIR}/conf/04_experimental.json 2>/dev/null; then
-    CLASH_API_PORT=$(find_free_api_port)
-    local EXP_JSON=$(cat ${WORK_DIR}/conf/04_experimental.json)
-    printf '%s\n' "$EXP_JSON" | "$DIR/jq" 'del(.experimental.v2ray_api) | .experimental += {
-      "clash_api": {
-        "external_controller": "127.0.0.1:'"$CLASH_API_PORT"'"
-      }
-    }' > ${WORK_DIR}/conf/04_experimental.json
-    # 补全后立即热加载（SIGHUP）使 clash_api 监听马上生效；
-    # 前台同步执行确保信号送达（SIGHUP reload 不断连 SSH）；仅当 sing-box 运行中才 reload
-    if ps -eo pid,args | grep -q '[s]ing-box run'; then
-      cmd_systemctl reload sing-box
-    fi
-  fi
 }
 
 # 获取 Argo 临时隧道域名
@@ -8032,91 +8099,6 @@ menu() {
 # 注：statistics_of_run_times 为运行统计，后台执行不阻塞卸载，必须与守卫分开成行保留
 [ "$IS_UNINSTALL" != 'is_uninstall' ] && check_cdn
 statistics_of_run_times update sing-box.sh 2>/dev/null
-
-###### 为了给旧版本 04_experimental.json 补全 clash_api 配置并剥离 v2ray_api，将于 2026年12月31日移除
-# 卸载模式跳过：块内含服务重载 / kill -HUP，对即将删除的服务做无意义操作
-[ "$IS_UNINSTALL" != 'is_uninstall' ] && \
-if [ -x "$WORK_DIR/jq" ] && [ -s "$WORK_DIR/conf/04_experimental.json" ] && [ -x "$WORK_DIR/sing-box" ] && [[ "$(date +%Y%m%d)" < "20261231" ]]; then
-  # 旧版本可能缺 clash_api 或含 v2ray_api：前者直接补全，后者官方二进制未编译、残留会导致启动失败必须剥离。
-  if ! grep -q 'clash_api' "$WORK_DIR/conf/04_experimental.json" || grep -q 'v2ray_api' "$WORK_DIR/conf/04_experimental.json"; then
-    API_PORT=$(find_free_api_port)
-    if grep -q 'clash_api' "$WORK_DIR/conf/04_experimental.json"; then
-      # 已有 clash_api（可能由新版脚本生成），仅剥离残留的 v2ray_api
-      grep -v '^//' "$WORK_DIR/conf/04_experimental.json" | $WORK_DIR/jq 'del(.experimental.v2ray_api)' > "$TEMP_DIR/exp_clash_api_tmp.json" 2>/dev/null
-    else
-      # 缺失 clash_api，剥离 v2ray_api 并补全 clash_api
-      grep -v '^//' "$WORK_DIR/conf/04_experimental.json" | $WORK_DIR/jq --arg ec "127.0.0.1:${API_PORT}" '
-        del(.experimental.v2ray_api) | .experimental += {
-          "clash_api": { "external_controller": $ec }
-        }
-      ' > "$TEMP_DIR/exp_clash_api_tmp.json" 2>/dev/null
-    fi
-    [ -s "$TEMP_DIR/exp_clash_api_tmp.json" ] && mv "$TEMP_DIR/exp_clash_api_tmp.json" "$WORK_DIR/conf/04_experimental.json" && {
-      # 改完 experimental 用 SIGHUP 热加载使 API 生效（PID 不变、SSH 不断）。此处在 SYSTEM / L 均未设置之前，
-      # 故不能走 cmd_systemctl reload（其成功分支调 info/text 依赖 L），直接 kill -HUP 与 Alpine 分支对称。
-      if [ -d /run/openrc ] || command -v rc-service >/dev/null 2>&1; then
-        # Alpine：kill -HUP 主进程（与 cmd_systemctl reload 的 Alpine 分支一致）；PID 不存在时降级 restart。
-        SB_PID=$(cat /var/run/sing-box.pid 2>/dev/null)
-        if [ -n "$SB_PID" ] && kill -0 "$SB_PID" 2>/dev/null; then
-          kill -HUP "$SB_PID" 2>/dev/null
-        else
-          rc-service sing-box restart >/dev/null 2>&1
-        fi
-      else
-        # systemd 等：复刻 cmd_systemctl reload 的 systemd 分支（SIGHUP 热加载）；PID 不存在时降级 restart。
-        SB_MAINPID=$(systemctl show -p MainPID sing-box 2>/dev/null | awk -F= '{print $2}')
-        if [ -n "$SB_MAINPID" ] && [ "$SB_MAINPID" -gt 0 ] 2>/dev/null; then
-          systemctl kill -s HUP sing-box >/dev/null 2>&1
-        else
-          systemctl restart sing-box >/dev/null 2>&1
-        fi
-        unset SB_MAINPID
-      fi
-    }
-  fi
-fi
-
-###### Hysteria2 Realm 出站路由收敛：卸载流程无需处理，将于 2026年12月31日移除
-if [ "$IS_UNINSTALL" != 'is_uninstall' ] && [[ "$(date +%Y%m%d)" < "20270101" ]]; then
-  _hy2_route_file="${WORK_DIR}/conf/03_route.json"
-  _hy2_conf=$(ls ${WORK_DIR}/conf/*_${NODE_TAG[1]}_inbounds.json 2>/dev/null | sed -n '1p') || true
-  if [ -s "$_hy2_route_file" ] && [ -s "$_hy2_conf" ]; then
-    _hy2_tag=$(jq_exec -r '.inbounds[]? | select(.tag | endswith("hysteria2")) | .tag // empty' "$_hy2_conf" 2>/dev/null | head -1)
-    if [ -n "$_hy2_tag" ] && jq_exec -e --arg tag "$_hy2_tag" \
-      '.route.rules // [] | any((.inbound // []) == [$tag] and .outbound == "warp-ep")' \
-      "$_hy2_route_file" >/dev/null 2>&1; then
-      _hy2_bak="${_hy2_route_file}.bak"
-      _hy2_tmp="${_hy2_route_file}.tmp"
-      cp "$_hy2_route_file" "$_hy2_bak"
-      if jq_exec --arg tag "$_hy2_tag" \
-        '.route.rules |= map(select((.inbound // []) != [$tag] or .outbound != "warp-ep"))' \
-        "$_hy2_route_file" > "$_hy2_tmp" 2>/dev/null && [ -s "$_hy2_tmp" ]; then
-        if [ -x "${WORK_DIR}/sing-box" ] && ! "${WORK_DIR}/sing-box" check -C "${WORK_DIR}/conf" >/dev/null 2>&1; then
-          mv -f "$_hy2_bak" "$_hy2_route_file"
-        else
-          mv "$_hy2_tmp" "$_hy2_route_file"
-          if [ -d /run/openrc ] || command -v rc-service >/dev/null 2>&1; then
-            _sb_pid=$(cat /var/run/sing-box.pid 2>/dev/null)
-            if [ -n "$_sb_pid" ] && kill -0 "$_sb_pid" 2>/dev/null; then
-              kill -HUP "$_sb_pid" 2>/dev/null || rc-service sing-box restart >/dev/null 2>&1 || true
-            else
-              rc-service sing-box restart >/dev/null 2>&1 || true
-            fi
-          else
-            if systemctl is-active --quiet sing-box >/dev/null 2>&1; then
-              systemctl kill -s HUP sing-box >/dev/null 2>&1 || systemctl restart sing-box >/dev/null 2>&1 || true
-            fi
-          fi
-        fi
-      else
-        mv -f "$_hy2_bak" "$_hy2_route_file"
-      fi
-      rm -f "$_hy2_tmp" "$_hy2_bak"
-    fi
-  fi
-  rm -f "$_hy2_tmp" "$_hy2_bak"
-  unset _hy2_route_file _hy2_conf _hy2_tag _hy2_tmp _hy2_bak _sb_pid
-fi
 
 # 传参
 [[ "${*^^}" =~ '-E'|'-K' ]] && L=E
