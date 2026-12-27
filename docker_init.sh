@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 脚本更新日期 2026.11.29
+# 脚本更新日期 2026.12.25
 set -e
 
-WORK_DIR=/sing-box
+WORK_DIR=${WORK_DIR:-/sing-box}
 PORT=$START_PORT
 SUBSCRIBE_TEMPLATE="https://raw.githubusercontent.com/fscarmen/client_template/main"
 
@@ -45,6 +45,499 @@ check_latest_sing-box() {
   fi
 }
 
+# 订阅模板缓存：安装时拉取一次，续期时纯本地复用，零网络
+get_subscribe_template() {
+  local NAME="$1" CACHE_DIR="${WORK_DIR}/subscribe/.tpl" CACHE_FILE TMP
+  mkdir -p "$CACHE_DIR"
+  CACHE_FILE="${CACHE_DIR}/${NAME}"
+  [ -s "$CACHE_FILE" ] && { cat "$CACHE_FILE"; return 0; }
+  TMP="${CACHE_FILE}.part.$$"
+  if wget -qO- --tries=3 --timeout=2 "${SUBSCRIBE_TEMPLATE}/${NAME}" > "$TMP" && [ -s "$TMP" ]; then
+    mv -f "$TMP" "$CACHE_FILE"
+    cat "$CACHE_FILE"
+  else
+    rm -f "$TMP"
+    return 1
+  fi
+}
+
+# 生成/重建 list 与各订阅文件（安装与 cert_200 续期共用；调用方需已具备所需参数）
+export_subscriptions() {
+  # 获取自签证书指纹。argo 回源的是由 Google Trust Services（谷歌信任服务）作为中间 CA（CN=WE1）签发，受信任的证书（非自签名）
+  local SELF_SIGNED_FINGERPRINT_SHA256=$(openssl x509 -fingerprint -noout -sha256 -in ${WORK_DIR}/cert/cert.pem | awk -F '=' '{print $NF}')
+  local SELF_SIGNED_FINGERPRINT_BASE64=$(openssl x509 -in ${WORK_DIR}/cert/cert.pem -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl enc -base64)
+  local CERT_URL_1=$(awk '{printf "%s,", $0}' ${WORK_DIR}/cert/cert.pem | sed 's/ /%20/g; s/,$//')
+  local CERT_URL_2=$(awk '{printf "%s\\r\\n", $0}' ${WORK_DIR}/cert/cert.pem)
+  local CERT_200_URL_1='' CERT_200_URL_2='' SELF_SIGNED_200_FINGERPRINT_SHA256=''
+  if [ "${NAIVE}" = 'true' ]; then
+    CERT_200_URL_1=$(awk '{printf "%s,", $0}' ${WORK_DIR}/cert/cert_200.pem | sed 's/ /%20/g; s/,$//')
+    CERT_200_URL_2=$(awk '{printf "%s\\r\\n", $0}' ${WORK_DIR}/cert/cert_200.pem)
+    SELF_SIGNED_200_FINGERPRINT_SHA256=$(openssl x509 -fingerprint -noout -sha256 -in ${WORK_DIR}/cert/cert_200.pem | awk -F '=' '{print $NF}')
+  fi
+
+  # IPv6 时的 IP 处理
+  if [[ "$SERVER_IP" =~ : ]]; then
+    SERVER_IP_1="[$SERVER_IP]"
+    SERVER_IP_2="[[$SERVER_IP]]"
+  else
+    SERVER_IP_1="$SERVER_IP"
+    SERVER_IP_2="$SERVER_IP"
+  fi
+
+  # 生成各订阅文件
+  # 生成 Clash proxy providers 订阅文件
+  local CLASH_SUBSCRIBE='proxies:'
+
+  [ "${XTLS_REALITY}" = 'true' ] && local CLASH_XTLS_REALITY="- {name: \"${NODE_NAME} xtls-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_XTLS_REALITY}, uuid: ${UUID}, network: tcp, udp: true, tls: true, flow: xtls-rprx-vision, servername: addons.mozilla.org, client-fingerprint: firefox, reality-opts: {public-key: ${REALITY_PUBLIC}, short-id: \"\"}, smux: { enabled: false, protocol: 'h2mux', padding: false, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: false } }" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_XTLS_REALITY
+"
+  [ "${HYSTERIA2}" = 'true' ] && local CLASH_HYSTERIA2="- {name: \"${NODE_NAME} hysteria2\", type: hysteria2, server: ${SERVER_IP}, port: ${PORT_HYSTERIA2}, up: \"200 Mbps\", down: \"1000 Mbps\", password: ${UUID}, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}}" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_HYSTERIA2
+"
+  [ "${TUIC}" = 'true' ] && local CLASH_TUIC="- {name: \"${NODE_NAME} tuic\", type: tuic, server: ${SERVER_IP}, port: ${PORT_TUIC}, uuid: ${UUID}, password: ${UUID}, alpn: [h3], reduce-rtt: true, request-timeout: 8000, udp-relay-mode: native, congestion-controller: bbr, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}}" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_TUIC
+"
+  [ "${SHADOWTLS}" = 'true' ] && local CLASH_SHADOWTLS="- {name: \"${NODE_NAME} ShadowTLS\", type: ss, server: ${SERVER_IP}, port: ${PORT_SHADOWTLS}, cipher: ${SIP022_METHOD}, password: ${SIP022_PASSWORD}, plugin: shadow-tls, client-fingerprint: firefox, plugin-opts: {host: addons.mozilla.org, password: \"${UUID}\", version: 3}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_SHADOWTLS
+"
+  [ "${SHADOWSOCKS}" = 'true' ] && local CLASH_SHADOWSOCKS="- {name: \"${NODE_NAME} shadowsocks\", type: ss, server: ${SERVER_IP}, port: $PORT_SHADOWSOCKS, cipher: ${SIP022_METHOD}, password: ${SIP022_PASSWORD}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_SHADOWSOCKS
+"
+  [ "${TROJAN}" = 'true' ] && local CLASH_TROJAN="- {name: \"${NODE_NAME} trojan\", type: trojan, server: ${SERVER_IP}, port: $PORT_TROJAN, password: ${UUID}, client-fingerprint: firefox, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_TROJAN
+"
+  [ "${VMESS_WS}" = 'true' ] && local CLASH_VMESS_WS="- {name: \"${NODE_NAME} vmess-ws\", type: vmess, server: ${CDN}, port: 443, uuid: ${UUID}, udp: true, tls: true, servername: ${ARGO_DOMAIN}, alterId: 0, cipher: aes-128-gcm, network: ws, ws-opts: { path: \"/${UUID}-vmess\", headers: {Host: ${ARGO_DOMAIN}} }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_VMESS_WS
+"
+  [ "${VLESS_WS}" = 'true' ] && local CLASH_VLESS_WS="- {name: \"${NODE_NAME} vless-ws-tls\", type: vless, server: ${CDN}, port: 443, uuid: ${UUID}, udp: true, tls: true, servername: ${ARGO_DOMAIN}, network: ws, skip-cert-verify: false,  ws-opts: { path: \"/${UUID}-vless\", headers: {Host: ${ARGO_DOMAIN}}, max-early-data: 2560, early-data-header-name: Sec-WebSocket-Protocol }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_VLESS_WS
+"
+
+  [ "${H2_REALITY}" = 'true' ] && local CLASH_H2_REALITY="- {name: \"${NODE_NAME} h2-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_H2_REALITY}, uuid: ${UUID}, network: h2, tls: true, servername: addons.mozilla.org, client-fingerprint: firefox, reality-opts: { public-key: ${REALITY_PUBLIC}, short-id: \"\" }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_H2_REALITY
+"
+
+  [ "${GRPC_REALITY}" = 'true' ] && local CLASH_GRPC_REALITY="- {name: \"${NODE_NAME} grpc-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_GRPC_REALITY}, uuid: ${UUID}, network: grpc, tls: true, udp: true, flow: , client-fingerprint: firefox, servername: addons.mozilla.org, grpc-opts: {  grpc-service-name: \"grpc\" }, reality-opts: { public-key: ${REALITY_PUBLIC}, short-id: \"\" }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_GRPC_REALITY
+"
+  [ "${ANYTLS}" = 'true' ] && local CLASH_ANYTLS="- {name: \"${NODE_NAME} anytls\", type: anytls, server: ${SERVER_IP}, port: $PORT_ANYTLS, password: ${UUID}, client-fingerprint: firefox, udp: true, idle-session-check-interval: 30, idle-session-timeout: 30, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256} }" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_ANYTLS
+"
+
+  # mihomo Naive 出站：protocol 支持 https / quic，UDP 需同时开启 udp-over-tcp；ca 复用 CERT_200_URL_2 单行证书
+  if [ "${NAIVE}" = 'true' ]; then
+    local CLASH_NAIVE_HTTP2="- {name: \"${NODE_NAME} naive http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", protocol: https, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: addons.mozilla.org, ca: \"${CERT_200_URL_2}\" }" &&
+    local CLASH_NAIVE_QUIC="- {name: \"${NODE_NAME} naive quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", protocol: quic, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: addons.mozilla.org, ca: \"${CERT_200_URL_2}\" }" &&
+    local CLASH_SUBSCRIBE+="
+  $CLASH_NAIVE_HTTP2
+
+  $CLASH_NAIVE_QUIC
+"
+  fi
+
+  [ "${SNELL}" = 'true' ] && local CLASH_SNELL="- {name: \"${NODE_NAME} snell-v6\", type: snell, server: ${SERVER_IP}, port: ${PORT_SNELL}, psk: \"${UUID}\", version: 6, mode: default, udp: true, reuse: true }" &&
+  local CLASH_SUBSCRIBE+="
+  $CLASH_SNELL
+"
+
+  echo -n "${CLASH_SUBSCRIBE}" | sed -E '/^[ ]*#|^--/d' | sed '/^$/d' > ${WORK_DIR}/subscribe/proxies
+
+  # 终端展示用：naive 节点 ca 含 \r\n 字面量，info() 的 echo -e 会把它解释成真实换行导致证书多行展开，
+  # 展示前再转义一层，使终端显示与订阅文件一致的单行 \r\n 字面量
+  local LIST_CLASH="${CLASH_SUBSCRIBE#proxies:}"
+  LIST_CLASH="${LIST_CLASH//\\r\\n/\\\\r\\\\n}"
+
+  # 生成 clash 订阅配置文件
+  # 模板: 使用 proxy providers
+  local TPL_CLASH
+  TPL_CLASH=$(get_subscribe_template clash) || { warning " 获取 clash 模板失败"; return 1; }
+  echo "$TPL_CLASH" | sed "s#NODE_NAME#${NODE_NAME}#g; s#PROXY_PROVIDERS_URL#https://${ARGO_DOMAIN}/${UUID}/proxies#" > ${WORK_DIR}/subscribe/clash
+
+  # 生成 ShadowRocket 订阅配置文件
+  [ "${XTLS_REALITY}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+vless://$(echo -n "auto:${UUID}@${SERVER_IP_2}:${PORT_XTLS_REALITY}" | base64 -w0)?remarks=${NODE_NAME// /%20}%20xtls-reality&obfs=none&tls=1&peer=addons.mozilla.org&xtls=2&pbk=${REALITY_PUBLIC}
+"
+  [ "${HYSTERIA2}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+hysteria2://${UUID}@${SERVER_IP_1}:${PORT_HYSTERIA2}?peer=addons.mozilla.org&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}&obfs=none#${NODE_NAME// /%20}%20hysteria2
+"
+  [ "${TUIC}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+tuic://${UUID}:${UUID}@${SERVER_IP_2}:${PORT_TUIC}?peer=addons.mozilla.org&congestion_control=bbr&udp_relay_mode=native&alpn=h3&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20tuic
+"
+  [ "${SHADOWTLS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}@${SERVER_IP_2}:${PORT_SHADOWTLS}" | base64 -w0)?shadow-tls=$(echo -n "{\"version\":\"3\",\"host\":\"addons.mozilla.org\",\"password\":\"${UUID}\"}" | base64 -w0)#${NODE_NAME// /%20}%20ShadowTLS
+"
+  [ "${SHADOWSOCKS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}@${SERVER_IP_2}:$PORT_SHADOWSOCKS" | base64 -w0)#${NODE_NAME// /%20}%20shadowsocks
+"
+  [ "${TROJAN}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+trojan://${UUID}@${SERVER_IP_1}:$PORT_TROJAN?peer=addons.mozilla.org&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20trojan
+"
+  [ "${VMESS_WS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+----------------------------
+vmess://$(echo -n "aes-128-gcm:${UUID}@${CDN}:443" | base64 -w0)?remarks=${NODE_NAME// /%20}%20vmess-ws&obfsParam=${ARGO_DOMAIN}&path=/${UUID}-vmess&obfs=websocket&alterId=0&tls=1&sni=${ARGO_DOMAIN}&allowInsecure=0
+"
+  [ "${VLESS_WS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+----------------------------
+vless://$(echo -n "auto:${UUID}@${CDN}:443" | base64 -w0)?remarks=${NODE_NAME// /%20}%20vless-ws-tls&obfsParam=${ARGO_DOMAIN}&path=/${UUID}-vless?ed=2560&obfs=websocket&tls=1&peer=${ARGO_DOMAIN}
+"
+  [ "${H2_REALITY}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+----------------------------
+vless://$(echo -n auto:${UUID}@${SERVER_IP_2}:${PORT_H2_REALITY} | base64 -w0)?remarks=${NODE_NAME// /%20}%20h2-reality&path=/&obfs=h2&tls=1&peer=addons.mozilla.org&alpn=h2&mux=1&pbk=${REALITY_PUBLIC}
+"
+  [ "${GRPC_REALITY}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+vless://$(echo -n "auto:${UUID}@${SERVER_IP_2}:${PORT_GRPC_REALITY}" | base64 -w0)?remarks=${NODE_NAME// /%20}%20grpc-reality&path=grpc&obfs=grpc&tls=1&peer=addons.mozilla.org&pbk=${REALITY_PUBLIC}
+"
+  [ "${ANYTLS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+anytls://${UUID}@${SERVER_IP_1}:${PORT_ANYTLS}?peer=addons.mozilla.org&udp=1&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20anytls
+"
+  [ "${NAIVE}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+http2://$(echo -n "${UUID}:${UUID}@${SERVER_IP_2}:${PORT_NAIVE}" | base64 -w0)?peer=addons.mozilla.org&alpn=h2,http/1.1&padding=1&uot=2&hpkp=${SELF_SIGNED_200_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20naive%20http2
+
+http3://$(echo -n "${UUID}:${UUID}@${SERVER_IP_2}:${PORT_NAIVE}" | base64 -w0)?peer=addons.mozilla.org&alpn=h3&padding=1&hpkp=${SELF_SIGNED_200_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20naive%20quic
+"
+  [ "${SNELL}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
+snell://$(echo -n "chacha20-ietf-poly1305:${UUID}@${SERVER_IP_1}:${PORT_SNELL}" | base64 -w0)?version=6&mode=default&reuse=1&udp=1#${NODE_NAME// /%20}%20snell-v6
+"
+  echo -n "$SHADOWROCKET_SUBSCRIBE" | sed -E '/^[ ]*#|^--/d' | sed '/^$/d' | base64 -w0 > ${WORK_DIR}/subscribe/shadowrocket
+
+  # 生成 V2rayN 订阅文件
+  [ "${XTLS_REALITY}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+vless://${UUID}@${SERVER_IP_1}:${PORT_XTLS_REALITY}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=addons.mozilla.org&fp=firefox&pbk=${REALITY_PUBLIC}&type=tcp&headerType=none#${NODE_NAME// /%20}%20xtls-reality"
+
+  [ "${HYSTERIA2}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+v2rayn://hysteria2/$(echo -n "{\"ConfigType\":7,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} hysteria2\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_HYSTERIA2},\"Password\":\"${UUID}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Cert\":\"${CERT_URL_2}\",\"ProtoExtraObj\":{\"UpMbps\":200,\"DownMbps\":1000}}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+
+  [ "${TUIC}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+v2rayn://tuic/$(echo -n "{\"ConfigType\":8,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} tuic\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_TUIC},\"Password\":\"${UUID}\",\"Username\":\"${UUID}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Alpn\":\"h3\",\"Cert\":\"${CERT_URL_2}\",\"ProtoExtraObj\":{\"CongestionControl\":\"bbr\"}}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+
+  [ "${SHADOWTLS}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+v2rayn://shadowtls/$(echo -n "{\"ConfigType\":13,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} ShadowTLS\",\"CustomOutboundObj\":[{\"type\":\"shadowsocks\",\"tag\":\"${NODE_NAME} ShadowTLS\",\"server\":\"${SERVER_IP}\",\"server_port\":${PORT_SHADOWTLS},\"method\":\"${SIP022_METHOD}\",\"password\":\"${SIP022_PASSWORD}\",\"detour\":\"shadowtls-out\",\"udp_over_tcp\":false,\"multiplex\":{\"enabled\":true,\"protocol\":\"h2mux\",\"max_connections\":8,\"min_streams\":16,\"padding\":true,\"brutal\":{\"enabled\":${IS_BRUTAL},\"up_mbps\":1000,\"down_mbps\":1000}}},{\"type\":\"shadowtls\",\"tag\":\"shadowtls-out\",\"server\":\"${SERVER_IP}\",\"server_port\":${PORT_SHADOWTLS},\"version\":3,\"password\":\"${UUID}\",\"tls\":{\"enabled\":true,\"server_name\":\"addons.mozilla.org\",\"utls\":{\"enabled\":true,\"fingerprint\":\"firefox\"}}}]}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+  [ "${SHADOWSOCKS}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}@${SERVER_IP_1}:$PORT_SHADOWSOCKS" | base64 -w0)#${NODE_NAME// /%20}%20shadowsocks"
+
+  [ "${TROJAN}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+v2rayn://trojan/$(echo -n "{\"ConfigType\":6,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} trojan\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_TROJAN},\"Password\":\"${UUID}\",\"Network\":\"raw\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Cert\":\"${CERT_URL_2}\"}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+
+  [ "${VMESS_WS}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+vmess://$(echo -n "{ \"v\": \"2\", \"ps\": \"${NODE_NAME} vmess-ws\", \"add\": \"${CDN}\", \"port\": \"443\", \"id\": \"${UUID}\", \"aid\": \"0\", \"scy\": \"aes-128-gcm\", \"net\": \"ws\", \"type\": \"auto\", \"host\": \"${ARGO_DOMAIN}\", \"path\": \"/${UUID}-vmess\", \"tls\": \"tls\", \"sni\": \"${ARGO_DOMAIN}\", \"alpn\": \"\" }" | base64 -w0)"
+
+  [ "${VLESS_WS}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+vless://${UUID}@${CDN}:443?encryption=none&security=tls&sni=${ARGO_DOMAIN}&type=ws&host=${ARGO_DOMAIN}&path=%2F${UUID}-vless%3Fed%3D2560#${NODE_NAME// /%20}%20vless-ws-tls"
+
+  [ "${H2_REALITY}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+v2rayn://vless/$(echo -n "{\"ConfigType\":5,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} h2-reality\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_H2_REALITY},\"Password\":\"${UUID}\",\"Network\":\"raw\",\"StreamSecurity\":\"reality\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Fingerprint\":\"firefox\",\"PublicKey\":\"${REALITY_PUBLIC}\"}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+
+  [ "${GRPC_REALITY}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+vless://${UUID}@${SERVER_IP_1}:${PORT_GRPC_REALITY}?encryption=none&security=reality&sni=addons.mozilla.org&fp=firefox&pbk=${REALITY_PUBLIC}&type=grpc&serviceName=grpc&mode=gun#${NODE_NAME// /%20}%20grpc-reality"
+
+  [ "${ANYTLS}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+v2rayn://anytls/$(echo -n "{\"ConfigType\":11,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} anytls\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_ANYTLS},\"Password\":\"${UUID}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Fingerprint\":\"firefox\",\"Cert\":\"${CERT_URL_2}\"}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+
+  [ "${NAIVE}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+v2rayn://naive/$(echo -n "{\"ConfigType\":12,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} naive http2\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_NAIVE},\"Password\":\"${UUID}\",\"Username\":\"${UUID}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Cert\":\"${CERT_200_URL_2}\"}" | base64 -w0 | tr '+/' '-_' | tr -d '=')
+----------------------------
+v2rayn://naive/$(echo -n "{\"ConfigType\":12,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} naive quic\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_NAIVE},\"Password\":\"${UUID}\",\"Username\":\"${UUID}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Cert\":\"${CERT_200_URL_2}\",\"ProtoExtraObj\":{\"CongestionControl\":\"bbr\",\"NaiveQuic\":true}}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+
+  [ "${SNELL}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
+----------------------------
+v2rayn://snell/$(echo -n "{\"ConfigType\":13,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} snell-v6\",\"CustomOutboundObj\":{\"type\":\"snell\",\"tag\":\"${NODE_NAME} snell-v6\",\"server\":\"${SERVER_IP}\",\"server_port\":${PORT_SNELL},\"version\":6,\"psk\":\"${UUID}\",\"mode\":\"default\",\"reuse\":true}}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+
+  echo -n "$V2RAYN_SUBSCRIBE" | sed -E '/^[ ]*#|^[ ]+|^--|^\{|^\}/d' | sed '/^$/d' | base64 -w0 > ${WORK_DIR}/subscribe/v2rayn
+
+  # 生成 Throne 订阅文件
+  [ "${XTLS_REALITY}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+vless://${UUID}@${SERVER_IP_1}:${PORT_XTLS_REALITY}?security=reality&sni=addons.mozilla.org&fp=firefox&pbk=${REALITY_PUBLIC}&type=tcp&flow=xtls-rprx-vision&encryption=none#${NODE_NAME// /%20}%20xtls-reality"
+
+  [ "${HYSTERIA2}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+hysteria2://${UUID}@${SERVER_IP_1}:${PORT_HYSTERIA2}?allowInsecure=false&alpn&security=tls&sni=addons.mozilla.org&upmbps=200&downmbps=1000&security=tls&tls_certificate=${CERT_URL_1}#${NODE_NAME// /%20}%20hysteria2"
+
+  [ "${TUIC}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+tuic://${UUID}:${UUID}@${SERVER_IP_1}:${PORT_TUIC}?congestion_control=bbr&alpn=h3&sni=addons.mozilla.org&udp_relay_mode=native&allow_insecure=0&security=tls&tls_certificate=${CERT_URL_1}#${NODE_NAME// /%20}%20tuic"
+
+  [ "${SHADOWTLS}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+shadowtls://:${UUID}@${SERVER_IP_1}:${PORT_SHADOWTLS}?version=3&security=tls&sni=addons.mozilla.org&fp=chrome#1-tls-not-use
+
+ss://${SIP022_METHOD}:${SIP022_PASSWORD//\//%2F}@127.0.0.1:0#2-ss-not-use"
+
+  [ "${SHADOWSOCKS}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}" | base64 -w0)@${SERVER_IP_1}:$PORT_SHADOWSOCKS#${NODE_NAME// /%20}%20shadowsocks"
+
+  [ "${TROJAN}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+trojan://${UUID}@${SERVER_IP_1}:${PORT_TROJAN}?security=tls&sni=addons.mozilla.org&allowInsecure=0&tls_certificate=${CERT_URL_1}&fp=firefox&type=tcp#${NODE_NAME// /%20}%20trojan"
+
+  [ "${VMESS_WS}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+vmess://$(echo -n "{\"add\":\"${CDN}\",\"aid\":\"0\",\"host\":\"${ARGO_DOMAIN}\",\"id\":\"${UUID}\",\"net\":\"ws\",\"path\":\"/${UUID}-vmess\",\"port\":\"443\",\"ps\":\"${NODE_NAME} vmess-ws\",\"scy\":\"aes-128-gcm\",\"sni\":\"${ARGO_DOMAIN}\",\"tls\":\"tls\",\"type\":\"\",\"v\":\"2\"}" | base64 -w0)
+"
+
+  [ "${VLESS_WS}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+vless://${UUID}@${CDN}:443?security=tls&sni=${ARGO_DOMAIN}&type=ws&path=/${UUID}-vless?ed%3D2560&host=${ARGO_DOMAIN}&encryption=none#${NODE_NAME// /%20}%20vless-ws-tls
+"
+
+  [ "${H2_REALITY}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+vless://${UUID}@${SERVER_IP_1}:${PORT_H2_REALITY}?security=reality&sni=addons.mozilla.org&alpn=h2&fp=firefox&pbk=${REALITY_PUBLIC}&type=http&encryption=none#${NODE_NAME// /%20}%20h2-reality"
+
+  [ "${GRPC_REALITY}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+vless://${UUID}@${SERVER_IP_1}:${PORT_GRPC_REALITY}?security=reality&sni=addons.mozilla.org&fp=firefox&pbk=${REALITY_PUBLIC}&type=grpc&serviceName=grpc&encryption=none#${NODE_NAME// /%20}%20grpc-reality"
+
+  [ "${ANYTLS}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+anytls://${UUID}@${SERVER_IP_1}:${PORT_ANYTLS}?idle_session_check_interval=30s&idle_session_timeout=30s&min_idle_session=5&insecure=0&security=tls&sni=addons.mozilla.org&tls_certificate=${CERT_URL_1}&fp=firefox#${NODE_NAME// /%20}%20anytls"
+
+  [ "${NAIVE}" = 'true' ] && {
+    local THRONE_SUBSCRIBE+="
+----------------------------
+naive+https://${UUID}:${UUID}@${SERVER_IP_1}:${PORT_NAIVE}?uot=1&security=tls&sni=addons.mozilla.org&tls_certificate=${CERT_200_URL_1}#${NODE_NAME// /%20}%20naive%20http2
+----------------------------
+naive+quic://${UUID}:${UUID}@${SERVER_IP_1}:${PORT_NAIVE}?congestion_control=bbr&security=tls&sni=addons.mozilla.org&tls_certificate=${CERT_200_URL_1}#${NODE_NAME// /%20}%20naive%20quic"
+  }
+
+  [ "${SNELL}" = 'true' ] && local THRONE_SUBSCRIBE+="
+----------------------------
+snell://${UUID}@${SERVER_IP_1}:${PORT_SNELL}?version=6&mode=default&reuse=1#${NODE_NAME// /%20}%20snell-v6
+"
+
+  echo -n "$THRONE_SUBSCRIBE" | sed -E '/^[ ]*#|^--/d' | sed '/^$/d' | base64 -w0 > ${WORK_DIR}/subscribe/throne
+
+  # 生成 Sing-box 订阅文件
+  [ "${XTLS_REALITY}" = 'true' ] &&
+  local OUTBOUND_REPLACE+=" { \"type\": \"vless\", \"tag\": \"${NODE_NAME} xtls-reality\", \"server\":\"${SERVER_IP}\", \"server_port\":${PORT_XTLS_REALITY}, \"uuid\":\"${UUID}\", \"flow\":\"xtls-rprx-vision\", \"tls\":{ \"enabled\":true, \"server_name\":\"addons.mozilla.org\", \"utls\":{ \"enabled\":true, \"fingerprint\":\"firefox\" }, \"reality\":{ \"enabled\":true, \"public_key\":\"${REALITY_PUBLIC}\", \"short_id\":\"\" } }, \"multiplex\": { \"enabled\": false, \"protocol\": \"h2mux\", \"max_connections\": 8, \"min_streams\": 16, \"padding\": false, \"brutal\":{ \"enabled\":false } } }," &&
+  local NODE_REPLACE+="\"${NODE_NAME} xtls-reality\","
+
+  if [ "${HYSTERIA2}" = 'true' ]; then
+    local OUTBOUND_REPLACE+=" { \"type\": \"hysteria2\", \"tag\": \"${NODE_NAME} hysteria2\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_HYSTERIA2},"
+    [[ -n "${PORT_HOPPING_START}" && -n "${PORT_HOPPING_END}" ]] && local OUTBOUND_REPLACE+=" \"server_ports\": [ \"${PORT_HOPPING_START}:${PORT_HOPPING_END}\" ],"
+    local OUTBOUND_REPLACE+=" \"up_mbps\": 200, \"down_mbps\": 1000, \"password\": \"${UUID}\", \"tls\": { \"enabled\": true, \"certificate_public_key_sha256\": [\"$SELF_SIGNED_FINGERPRINT_BASE64\"], \"server_name\": \"addons.mozilla.org\", \"alpn\": [ \"h3\" ] } },"
+    local NODE_REPLACE+="\"${NODE_NAME} hysteria2\","
+  fi
+
+  [ "${TUIC}" = 'true' ] &&
+  local OUTBOUND_REPLACE+=" { \"type\": \"tuic\", \"tag\": \"${NODE_NAME} tuic\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_TUIC}, \"uuid\": \"${UUID}\", \"password\": \"${UUID}\", \"congestion_control\": \"bbr\", \"udp_relay_mode\": \"native\", \"zero_rtt_handshake\": false, \"heartbeat\": \"10s\", \"tls\": { \"enabled\": true, \"certificate_public_key_sha256\": [\"$SELF_SIGNED_FINGERPRINT_BASE64\"], \"server_name\": \"addons.mozilla.org\", \"alpn\": [ \"h3\" ] } }," &&
+  local NODE_REPLACE+="\"${NODE_NAME} tuic\","
+
+  [ "${SHADOWTLS}" = 'true' ] &&
+  local OUTBOUND_REPLACE+=" { \"type\": \"shadowsocks\", \"tag\": \"${NODE_NAME} ShadowTLS\", \"method\": \"${SIP022_METHOD}\", \"password\": \"${SIP022_PASSWORD}\", \"detour\": \"shadowtls-out\", \"udp_over_tcp\": false, \"multiplex\": { \"enabled\": true, \"protocol\": \"h2mux\", \"max_connections\": 8, \"min_streams\": 16, \"padding\": true, \"brutal\":{ \"enabled\":${IS_BRUTAL}, \"up_mbps\":1000, \"down_mbps\":1000 } } }, { \"type\": \"shadowtls\", \"tag\": \"shadowtls-out\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_SHADOWTLS}, \"version\": 3, \"password\": \"${UUID}\", \"tls\": { \"enabled\": true, \"server_name\": \"addons.mozilla.org\", \"utls\": { \"enabled\": true, \"fingerprint\": \"firefox\" } } }," &&
+  local NODE_REPLACE+="\"${NODE_NAME} ShadowTLS\","
+
+  [ "${SHADOWSOCKS}" = 'true' ] &&
+  local OUTBOUND_REPLACE+=" { \"type\": \"shadowsocks\", \"tag\": \"${NODE_NAME} shadowsocks\", \"server\": \"${SERVER_IP}\", \"server_port\": $PORT_SHADOWSOCKS, \"method\": \"${SIP022_METHOD}\", \"password\": \"${SIP022_PASSWORD}\", \"multiplex\": { \"enabled\": true, \"protocol\": \"h2mux\", \"max_connections\": 8, \"min_streams\": 16, \"padding\": true, \"brutal\":{ \"enabled\":${IS_BRUTAL}, \"up_mbps\":1000, \"down_mbps\":1000 } } }," &&
+  local NODE_REPLACE+="\"${NODE_NAME} shadowsocks\","
+
+  [ "${TROJAN}" = 'true' ] &&
+  local OUTBOUND_REPLACE+=" { \"type\": \"trojan\", \"tag\": \"${NODE_NAME} trojan\", \"server\": \"${SERVER_IP}\", \"server_port\": $PORT_TROJAN, \"password\": \"${UUID}\", \"tls\": { \"enabled\":true, \"certificate_public_key_sha256\": [\"$SELF_SIGNED_FINGERPRINT_BASE64\"], \"server_name\":\"addons.mozilla.org\", \"utls\": { \"enabled\":true, \"fingerprint\":\"firefox\" } }, \"multiplex\": { \"enabled\":true, \"protocol\":\"h2mux\", \"max_connections\": 8, \"min_streams\": 16, \"padding\": true, \"brutal\":{ \"enabled\":${IS_BRUTAL}, \"up_mbps\":1000, \"down_mbps\":1000 } } }," &&
+  local NODE_REPLACE+="\"${NODE_NAME} trojan\","
+
+  [ "${VMESS_WS}" = 'true' ] &&
+  local OUTBOUND_REPLACE+=" { \"type\": \"vmess\", \"tag\": \"${NODE_NAME} vmess-ws\", \"server\":\"${CDN}\", \"server_port\":443, \"uuid\": \"${UUID}\", \"security\": \"aes-128-gcm\", \"tls\": { \"enabled\": true, \"server_name\": \"${ARGO_DOMAIN}\", \"insecure\": false, \"utls\": { \"enabled\": true, \"fingerprint\": \"firefox\" } }, \"transport\": { \"type\":\"ws\", \"path\":\"/${UUID}-vmess\", \"headers\": { \"Host\": \"${ARGO_DOMAIN}\" } }, \"multiplex\": { \"enabled\":true, \"protocol\":\"h2mux\", \"max_streams\":16, \"padding\": true, \"brutal\":{ \"enabled\":${IS_BRUTAL}, \"up_mbps\":1000, \"down_mbps\":1000 } } }," && local NODE_REPLACE+="\"${NODE_NAME} vmess-ws\","
+
+  [ "${VLESS_WS}" = 'true' ] &&
+  local OUTBOUND_REPLACE+=" { \"type\": \"vless\", \"tag\": \"${NODE_NAME} vless-ws-tls\", \"server\":\"${CDN}\", \"server_port\":443, \"uuid\": \"${UUID}\", \"tls\": { \"enabled\":true, \"server_name\":\"${ARGO_DOMAIN}\", \"insecure\": false, \"utls\": { \"enabled\":true, \"fingerprint\":\"firefox\" } }, \"transport\": { \"type\":\"ws\", \"path\":\"/${UUID}-vless\", \"headers\": { \"Host\": \"${ARGO_DOMAIN}\" }, \"max_early_data\":2560, \"early_data_header_name\":\"Sec-WebSocket-Protocol\" }, \"multiplex\": { \"enabled\":true, \"protocol\":\"h2mux\", \"max_streams\":16, \"padding\": true, \"brutal\":{ \"enabled\":${IS_BRUTAL}, \"up_mbps\":1000, \"down_mbps\":1000 } } }," &&
+  local NODE_REPLACE+="\"${NODE_NAME} vless-ws-tls\","
+
+  [ "${H2_REALITY}" = 'true' ] &&
+  local OUTBOUND_REPLACE+=" { \"type\": \"vless\", \"tag\": \"${NODE_NAME} h2-reality\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_H2_REALITY}, \"uuid\":\"${UUID}\", \"tls\": { \"enabled\":true, \"server_name\":\"addons.mozilla.org\", \"utls\": { \"enabled\":true, \"fingerprint\":\"firefox\" }, \"reality\":{ \"enabled\":true, \"public_key\":\"${REALITY_PUBLIC}\", \"short_id\":\"\" } }, \"transport\": { \"type\": \"http\" } }," &&
+  local NODE_REPLACE+="\"${NODE_NAME} h2-reality\","
+
+  [ "${GRPC_REALITY}" = 'true' ] &&
+  local OUTBOUND_REPLACE+=" { \"type\": \"vless\", \"tag\": \"${NODE_NAME} grpc-reality\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_GRPC_REALITY}, \"uuid\":\"${UUID}\", \"tls\": { \"enabled\":true, \"server_name\":\"addons.mozilla.org\", \"utls\": { \"enabled\":true, \"fingerprint\":\"firefox\" }, \"reality\":{ \"enabled\":true, \"public_key\":\"${REALITY_PUBLIC}\", \"short_id\":\"\" } }, \"transport\": { \"type\": \"grpc\", \"service_name\": \"grpc\" } }," &&
+  local NODE_REPLACE+="\"${NODE_NAME} grpc-reality\","
+
+  [ "${ANYTLS}" = 'true' ] &&
+  local OUTBOUND_REPLACE+=" { \"type\": \"anytls\", \"tag\": \"${NODE_NAME} anytls\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_ANYTLS}, \"password\": \"${UUID}\", \"idle_session_check_interval\": \"30s\", \"idle_session_timeout\": \"30s\", \"min_idle_session\": 5, \"tls\": { \"enabled\": true, \"certificate_public_key_sha256\": [\"$SELF_SIGNED_FINGERPRINT_BASE64\"], \"server_name\": \"addons.mozilla.org\", \"utls\": { \"enabled\": true, \"fingerprint\": \"firefox\" } } }," &&
+  local NODE_REPLACE+="\"${NODE_NAME} anytls\","
+
+  if [ "${NAIVE}" = 'true' ]; then
+    local CERT200_JSON=$(awk 'BEGIN{sep=""} {gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); printf "%s\"%s\"", sep, $0; sep=",\n"}' "${WORK_DIR}/cert/cert_200.pem")
+    local OUTBOUND_REPLACE+=" { \"type\": \"naive\", \"tag\": \"${NODE_NAME} naive http2\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_NAIVE}, \"username\": \"${UUID}\", \"password\": \"${UUID}\", \"udp_over_tcp\": true, \"quic\": false, \"tls\": { \"enabled\": true, \"certificate\": [${CERT200_JSON}], \"server_name\": \"addons.mozilla.org\" } }, { \"type\": \"naive\", \"tag\": \"${NODE_NAME} naive quic\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_NAIVE}, \"username\": \"${UUID}\", \"password\": \"${UUID}\", \"udp_over_tcp\": false, \"quic\": true, \"quic_congestion_control\": \"bbr\", \"tls\": { \"enabled\": true, \"certificate\": [${CERT200_JSON}], \"server_name\": \"addons.mozilla.org\" } }," &&
+    local NODE_REPLACE+="\"${NODE_NAME} naive http2\",\"${NODE_NAME} naive quic\","
+  fi
+
+  [ "${SNELL}" = 'true' ] &&
+  local OUTBOUND_REPLACE+=" { \"type\": \"snell\", \"tag\": \"${NODE_NAME} snell-v6\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_SNELL}, \"version\": 6, \"psk\": \"${UUID}\", \"mode\": \"default\", \"reuse\": true }," &&
+  local NODE_REPLACE+="\"${NODE_NAME} snell-v6\","
+
+  # 模板
+  local SING_BOX_JSON
+  SING_BOX_JSON=$(get_subscribe_template sing-box) || { warning " 获取 sing-box 模板失败"; return 1; }
+
+  echo $SING_BOX_JSON | sed "s#\"<OUTBOUND_REPLACE>\",#$OUTBOUND_REPLACE#; s#\"<NODE_REPLACE>\"#${NODE_REPLACE%,}#g" | ${WORK_DIR}/jq > ${WORK_DIR}/subscribe/sing-box
+
+  # 生成二维码 url 文件
+  cat > ${WORK_DIR}/subscribe/qr << EOF
+自适应 Clash / V2rayN / Throne / ShadowRocket / SFI / SFA / SFM 客户端:
+模版:
+https://${ARGO_DOMAIN}/${UUID}/auto
+
+订阅 QRcode:
+模版:
+https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://${ARGO_DOMAIN}/${UUID}/auto
+
+模版:
+$(${WORK_DIR}/qrencode "https://${ARGO_DOMAIN}/${UUID}/auto")
+EOF
+
+  # 生成配置文件
+  EXPORT_LIST_FILE="*******************************************
+┌────────────────┐
+│                │
+│     $(warning "V2rayN")     │
+│                │
+└────────────────┘
+$(info "${V2RAYN_SUBSCRIBE}")
+
+*******************************************
+┌────────────────┐
+│                │
+│  $(warning "ShadowRocket")  │
+│                │
+└────────────────┘
+----------------------------
+$(hint "${SHADOWROCKET_SUBSCRIBE}")
+
+*******************************************
+┌────────────────┐
+│                │
+│  $(warning "Clash Mihomo")  │
+│                │
+└────────────────┘
+----------------------------
+
+$(info "${LIST_CLASH}")
+
+*******************************************
+┌────────────────┐
+│                │
+│     $(warning "Throne")     │
+│                │
+└────────────────┘
+$(hint "${THRONE_SUBSCRIBE}")
+
+*******************************************
+┌────────────────┐
+│                │
+│    $(warning "Sing-box")    │
+│                │
+└────────────────┘
+----------------------------
+
+$(info "$(echo "{ \"outbounds\":[ ${OUTBOUND_REPLACE%,} ] }" | ${WORK_DIR}/jq)
+
+各客户端配置文件路径: ${WORK_DIR}/subscribe/\n 完整模板可参照:\n https://github.com/chika0801/sing-box-examples/tree/main/Tun")
+"
+
+EXPORT_LIST_FILE+="
+
+*******************************************
+
+$(hint "Index:
+https://${ARGO_DOMAIN}/${UUID}/
+
+QR code:
+https://${ARGO_DOMAIN}/${UUID}/qr
+
+V2rayN 订阅:
+https://${ARGO_DOMAIN}/${UUID}/v2rayn")
+
+$(hint "Throne 订阅:
+https://${ARGO_DOMAIN}/${UUID}/throne")
+
+$(hint "Clash 订阅:
+https://${ARGO_DOMAIN}/${UUID}/clash
+
+sing-box 订阅:
+https://${ARGO_DOMAIN}/${UUID}/sing-box
+
+ShadowRocket 订阅:
+https://${ARGO_DOMAIN}/${UUID}/shadowrocket")
+
+*******************************************
+
+$(info " 自适应 Clash / V2rayN / Throne / ShadowRocket / SFI / SFA / SFM 客户端:
+模版:
+https://${ARGO_DOMAIN}/${UUID}/auto
+
+ 订阅 QRcode:
+模版:
+https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://${ARGO_DOMAIN}/${UUID}/auto")
+
+$(hint "模版:")
+$(${WORK_DIR}/qrencode https://${ARGO_DOMAIN}/${UUID}/auto)
+"
+
+  # 生成并显示节点信息
+  echo "$EXPORT_LIST_FILE" > ${WORK_DIR}/list
+  cat ${WORK_DIR}/list
+}
+
+# NAIVE=true 时续签 cert_200 并离线重建订阅；传 force 则忽略到期时间强制续签
+cert_200_guard() {
+  [ "${NAIVE}" = 'true' ] || return 0
+  local CERT="${WORK_DIR}/cert/cert_200.pem" KEY="${WORK_DIR}/cert/private.key" TMP OLD_CERT
+  [ -s "$CERT" ] && [ -s "$KEY" ] || return 0
+  # 巡检模式：仅在到期前最后 24 小时（含已过期）才续签；force 模式跳过此判断
+  if [ "${1:-}" != 'force' ]; then
+    openssl x509 -checkend 86400 -noout -in "$CERT" >/dev/null 2>&1 && return 0
+  fi
+  # 前置检查：参数快照与缓存模板齐全才续签，避免换证后订阅更新失败
+  if [ ! -f "${WORK_DIR}/cert/.renew.env" ] || [ ! -s "${WORK_DIR}/subscribe/.tpl/clash" ] || [ ! -s "${WORK_DIR}/subscribe/.tpl/sing-box" ]; then
+    warning " 缺少续期参数或模板缓存，跳过 cert_200.pem 续签"
+    return 1
+  fi
+  source "${WORK_DIR}/cert/.renew.env"
+  if [ "${1:-}" = 'force' ]; then
+    info " cert_200.pem 强制续签并更新订阅 ..."
+  else
+    info " cert_200.pem 到期前最后一天，续签并更新订阅 ..."
+  fi
+  OLD_CERT=$(cat "$CERT")
+  TMP="${CERT}.tmp.$$"
+  if openssl req -new -x509 -days 200 -key "$KEY" -out "$TMP" \
+      -subj "/CN=mozilla.org" -addext "subjectAltName = DNS:addons.mozilla.org" 2>/dev/null; then
+    mv -f "$TMP" "$CERT"
+  else
+    rm -f "$TMP"
+    warning " cert_200.pem 续签失败"
+    return 1
+  fi
+  if ! export_subscriptions; then
+    printf '%s\n' "$OLD_CERT" > "$CERT"
+    warning " 订阅重建失败，已回滚 cert_200.pem"
+    return 1
+  fi
+}
+
 # 安装 sing-box 容器
 install() {
   # 下载 sing-box
@@ -69,6 +562,9 @@ install() {
   echo "生成自签证书 ..."
   openssl ecparam -genkey -name prime256v1 -out ${WORK_DIR}/cert/private.key
   openssl req -new -x509 -days 36500 -key ${WORK_DIR}/cert/private.key -out ${WORK_DIR}/cert/cert.pem -subj "/CN=mozilla.org" -addext "subjectAltName = DNS:addons.mozilla.org"
+  if [ "${NAIVE}" = 'true' ]; then
+    openssl req -new -x509 -days 200 -key ${WORK_DIR}/cert/private.key -out ${WORK_DIR}/cert/cert_200.pem -subj "/CN=mozilla.org" -addext "subjectAltName = DNS:addons.mozilla.org"
+  fi
 
   # 检查系统是否已经安装 tcp-brutal
   IS_BRUTAL=false && [ -x "$(type -p lsmod)" ] && lsmod 2>/dev/null | grep -q 'brutal' && IS_BRUTAL=true
@@ -713,6 +1209,31 @@ EOF
 }
 EOF
 
+  # 生成 Naive 配置
+  [ "${NAIVE}" = 'true' ] && ((PORT++)) && PORT_NAIVE=$PORT && cat > ${WORK_DIR}/conf/22_naive_inbounds.json << EOF
+{
+    "inbounds":[
+        {
+            "type":"naive",
+            "tag":"${NODE_NAME} naive",
+            "listen":"::",
+            "listen_port":${PORT_NAIVE},
+            "users":[
+                {
+                    "username":"${UUID}",
+                    "password":"${UUID}"
+                }
+            ],
+            "tls":{
+                "enabled":true,
+                "certificate_path":"${WORK_DIR}/cert/cert_200.pem",
+                "key_path":"${WORK_DIR}/cert/private.key"
+            }
+        }
+    ]
+}
+EOF
+
   # 生成 Snell v6 配置
   [ "${SNELL}" = 'true' ] && ((PORT++)) && PORT_SNELL=$PORT && cat > ${WORK_DIR}/conf/23_snell-v6_inbounds.json << EOF
 {
@@ -892,6 +1413,19 @@ exec ${WORK_DIR}/sing-box run -C ${WORK_DIR}/conf/
 EOF
   chmod +x /etc/services.d/nginx/run /etc/services.d/sing-box/run
 
+  # 仅 NAIVE=true 时挂 12h 证书巡检服务（复用 s6-overlay，无需 cron）
+  if [ "${NAIVE}" = 'true' ]; then
+    mkdir -p /etc/services.d/cert-check
+    cat > /etc/services.d/cert-check/run << EOF
+#!/usr/bin/env sh
+while :; do
+  sleep 43200
+  bash ${WORK_DIR}/init.sh -n >/dev/null 2>&1
+done
+EOF
+    chmod +x /etc/services.d/cert-check/run
+  fi
+
   # 命名隧道模式时，argo 作为 s6 服务；Quick Tunnel 模式维持原先的前置后台拉起逻辑
   if [ -z "$METRICS_PORT" ]; then
     mkdir -p /etc/services.d/argo
@@ -909,12 +1443,6 @@ EOF
       local ARGO_DOMAIN=$(wget -qO- http://localhost:$METRICS_PORT/quicktunnel | awk -F '"' '{print $4}')
     done
   fi
-
-  # 获取自签证书指纹。argo 回源的是由 Google Trust Services（谷歌信任服务）作为中间 CA（CN=WE1）签发，受信任的证书（非自签名）
-  local SELF_SIGNED_FINGERPRINT_SHA256=$(openssl x509 -fingerprint -noout -sha256 -in ${WORK_DIR}/cert/cert.pem | awk -F '=' '{print $NF}')
-  local SELF_SIGNED_FINGERPRINT_BASE64=$(openssl x509 -in ${WORK_DIR}/cert/cert.pem -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl enc -base64)
-  local CERT_URL_1=$(awk '{printf "%s,", $0}' ${WORK_DIR}/cert/cert.pem | sed 's/ /%20/g; s/,$//')
-  local CERT_URL_2=$(awk '{printf "%s\\r\\n", $0}' ${WORK_DIR}/cert/cert.pem)
 
   # 生成 nginx 配置文件
   local NGINX_CONF="user root;
@@ -1012,386 +1540,20 @@ EOF
 
   echo "$NGINX_CONF" > /etc/nginx/nginx.conf
 
-  # IPv6 时的 IP 处理
-  if [[ "$SERVER_IP" =~ : ]]; then
-    SERVER_IP_1="[$SERVER_IP]"
-    SERVER_IP_2="[[$SERVER_IP]]"
-  else
-    SERVER_IP_1="$SERVER_IP"
-    SERVER_IP_2="$SERVER_IP"
+  export_subscriptions
+
+  # 仅 NAIVE=true 才保存续期重建订阅所需的最小参数集，供 -n / s6 cert-check 离线复用
+  if [ "${NAIVE}" = 'true' ]; then
+    local RENEW_VAR
+    : > ${WORK_DIR}/cert/.renew.env
+    for RENEW_VAR in NAIVE XTLS_REALITY HYSTERIA2 TUIC SHADOWTLS SHADOWSOCKS TROJAN VMESS_WS VLESS_WS H2_REALITY GRPC_REALITY ANYTLS SNELL \
+        UUID NODE_NAME SERVER_IP SERVER_IP_1 SERVER_IP_2 CDN ARGO_DOMAIN START_PORT \
+        PORT_XTLS_REALITY PORT_HYSTERIA2 PORT_TUIC PORT_SHADOWTLS PORT_SHADOWSOCKS PORT_TROJAN PORT_VMESS_WS PORT_VLESS_WS PORT_H2_REALITY PORT_GRPC_REALITY PORT_ANYTLS PORT_NAIVE PORT_SNELL \
+        REALITY_PUBLIC SIP022_METHOD SIP022_PASSWORD IS_BRUTAL PORT_HOPPING_START PORT_HOPPING_END; do
+      printf 'export %s=%q\n' "$RENEW_VAR" "${!RENEW_VAR:-}" >> ${WORK_DIR}/cert/.renew.env
+    done
+    chmod 600 ${WORK_DIR}/cert/.renew.env
   fi
-
-  # 生成各订阅文件
-  # 生成 Clash proxy providers 订阅文件
-  local CLASH_SUBSCRIBE='proxies:'
-
-  [ "${XTLS_REALITY}" = 'true' ] && local CLASH_XTLS_REALITY="- {name: \"${NODE_NAME} xtls-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_XTLS_REALITY}, uuid: ${UUID}, network: tcp, udp: true, tls: true, flow: xtls-rprx-vision, servername: addons.mozilla.org, client-fingerprint: firefox, reality-opts: {public-key: ${REALITY_PUBLIC}, short-id: \"\"}, smux: { enabled: false, protocol: 'h2mux', padding: false, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: false } }" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_XTLS_REALITY
-"
-  [ "${HYSTERIA2}" = 'true' ] && local CLASH_HYSTERIA2="- {name: \"${NODE_NAME} hysteria2\", type: hysteria2, server: ${SERVER_IP}, port: ${PORT_HYSTERIA2}, up: \"200 Mbps\", down: \"1000 Mbps\", password: ${UUID}, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}}" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_HYSTERIA2
-"
-  [ "${TUIC}" = 'true' ] && local CLASH_TUIC="- {name: \"${NODE_NAME} tuic\", type: tuic, server: ${SERVER_IP}, port: ${PORT_TUIC}, uuid: ${UUID}, password: ${UUID}, alpn: [h3], reduce-rtt: true, request-timeout: 8000, udp-relay-mode: native, congestion-controller: bbr, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}}" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_TUIC
-"
-  [ "${SHADOWTLS}" = 'true' ] && local CLASH_SHADOWTLS="- {name: \"${NODE_NAME} ShadowTLS\", type: ss, server: ${SERVER_IP}, port: ${PORT_SHADOWTLS}, cipher: ${SIP022_METHOD}, password: ${SIP022_PASSWORD}, plugin: shadow-tls, client-fingerprint: firefox, plugin-opts: {host: addons.mozilla.org, password: \"${UUID}\", version: 3}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_SHADOWTLS
-"
-  [ "${SHADOWSOCKS}" = 'true' ] && local CLASH_SHADOWSOCKS="- {name: \"${NODE_NAME} shadowsocks\", type: ss, server: ${SERVER_IP}, port: $PORT_SHADOWSOCKS, cipher: ${SIP022_METHOD}, password: ${SIP022_PASSWORD}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_SHADOWSOCKS
-"
-  [ "${TROJAN}" = 'true' ] && local CLASH_TROJAN="- {name: \"${NODE_NAME} trojan\", type: trojan, server: ${SERVER_IP}, port: $PORT_TROJAN, password: ${UUID}, client-fingerprint: firefox, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_TROJAN
-"
-  [ "${VMESS_WS}" = 'true' ] && local CLASH_VMESS_WS="- {name: \"${NODE_NAME} vmess-ws\", type: vmess, server: ${CDN}, port: 443, uuid: ${UUID}, udp: true, tls: true, servername: ${ARGO_DOMAIN}, alterId: 0, cipher: aes-128-gcm, network: ws, ws-opts: { path: \"/${UUID}-vmess\", headers: {Host: ${ARGO_DOMAIN}} }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_VMESS_WS
-"
-  [ "${VLESS_WS}" = 'true' ] && local CLASH_VLESS_WS="- {name: \"${NODE_NAME} vless-ws-tls\", type: vless, server: ${CDN}, port: 443, uuid: ${UUID}, udp: true, tls: true, servername: ${ARGO_DOMAIN}, network: ws, skip-cert-verify: false,  ws-opts: { path: \"/${UUID}-vless\", headers: {Host: ${ARGO_DOMAIN}}, max-early-data: 2560, early-data-header-name: Sec-WebSocket-Protocol }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_VLESS_WS
-"
-
-  [ "${H2_REALITY}" = 'true' ] && local CLASH_H2_REALITY="- {name: \"${NODE_NAME} h2-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_H2_REALITY}, uuid: ${UUID}, network: http, tls: true, servername: addons.mozilla.org, client-fingerprint: firefox, reality-opts: { public-key: ${REALITY_PUBLIC}, short-id: \"\" }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_H2_REALITY
-"
-
-  [ "${GRPC_REALITY}" = 'true' ] && local CLASH_GRPC_REALITY="- {name: \"${NODE_NAME} grpc-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_GRPC_REALITY}, uuid: ${UUID}, network: grpc, tls: true, udp: true, flow: , client-fingerprint: firefox, servername: addons.mozilla.org, grpc-opts: {  grpc-service-name: \"grpc\" }, reality-opts: { public-key: ${REALITY_PUBLIC}, short-id: \"\" }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_GRPC_REALITY
-"
-  [ "${ANYTLS}" = 'true' ] && local CLASH_ANYTLS="- {name: \"${NODE_NAME} anytls\", type: anytls, server: ${SERVER_IP}, port: $PORT_ANYTLS, password: ${UUID}, client-fingerprint: firefox, udp: true, idle-session-check-interval: 30, idle-session-timeout: 30, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256} }" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_ANYTLS
-"
-
-  [ "${SNELL}" = 'true' ] && local CLASH_SNELL="- {name: \"${NODE_NAME} snell-v6\", type: snell, server: ${SERVER_IP}, port: ${PORT_SNELL}, psk: \"${UUID}\", version: 6, mode: default, udp: true, reuse: true }" &&
-  local CLASH_SUBSCRIBE+="
-  $CLASH_SNELL
-"
-
-  echo -n "${CLASH_SUBSCRIBE}" | sed -E '/^[ ]*#|^--/d' | sed '/^$/d' > ${WORK_DIR}/subscribe/proxies
-
-  # 生成 clash 订阅配置文件
-  # 模板: 使用 proxy providers
-  wget -qO- --tries=3 --timeout=2 ${SUBSCRIBE_TEMPLATE}/clash | sed "s#NODE_NAME#${NODE_NAME}#g; s#PROXY_PROVIDERS_URL#https://${ARGO_DOMAIN}/${UUID}/proxies#" > ${WORK_DIR}/subscribe/clash
-
-  # 生成 ShadowRocket 订阅配置文件
-  [ "${XTLS_REALITY}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-vless://$(echo -n "auto:${UUID}@${SERVER_IP_2}:${PORT_XTLS_REALITY}" | base64 -w0)?remarks=${NODE_NAME// /%20}%20xtls-reality&obfs=none&tls=1&peer=addons.mozilla.org&xtls=2&pbk=${REALITY_PUBLIC}
-"
-  [ "${HYSTERIA2}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-hysteria2://${UUID}@${SERVER_IP_1}:${PORT_HYSTERIA2}?peer=addons.mozilla.org&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}&obfs=none#${NODE_NAME// /%20}%20hysteria2
-"
-  [ "${TUIC}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-tuic://${UUID}:${UUID}@${SERVER_IP_2}:${PORT_TUIC}?peer=addons.mozilla.org&congestion_control=bbr&udp_relay_mode=native&alpn=h3&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20tuic
-"
-  [ "${SHADOWTLS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}@${SERVER_IP_2}:${PORT_SHADOWTLS}" | base64 -w0)?shadow-tls=$(echo -n "{\"version\":\"3\",\"host\":\"addons.mozilla.org\",\"password\":\"${UUID}\"}" | base64 -w0)#${NODE_NAME// /%20}%20ShadowTLS
-"
-  [ "${SHADOWSOCKS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}@${SERVER_IP_2}:$PORT_SHADOWSOCKS" | base64 -w0)#${NODE_NAME// /%20}%20shadowsocks
-"
-  [ "${TROJAN}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-trojan://${UUID}@${SERVER_IP_1}:$PORT_TROJAN?peer=addons.mozilla.org&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20trojan
-"
-  [ "${VMESS_WS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-----------------------------
-vmess://$(echo -n "aes-128-gcm:${UUID}@${CDN}:443" | base64 -w0)?remarks=${NODE_NAME// /%20}%20vmess-ws&obfsParam=${ARGO_DOMAIN}&path=/${UUID}-vmess&obfs=websocket&alterId=0&tls=1&sni=${ARGO_DOMAIN}&allowInsecure=0
-"
-  [ "${VLESS_WS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-----------------------------
-vless://$(echo -n "auto:${UUID}@${CDN}:443" | base64 -w0)?remarks=${NODE_NAME// /%20}%20vless-ws-tls&obfsParam=${ARGO_DOMAIN}&path=/${UUID}-vless?ed=2560&obfs=websocket&tls=1&peer=${ARGO_DOMAIN}
-"
-  [ "${H2_REALITY}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-----------------------------
-vless://$(echo -n auto:${UUID}@${SERVER_IP_2}:${PORT_H2_REALITY} | base64 -w0)?remarks=${NODE_NAME// /%20}%20h2-reality&path=/&obfs=h2&tls=1&peer=addons.mozilla.org&alpn=h2&mux=1&pbk=${REALITY_PUBLIC}
-"
-  [ "${GRPC_REALITY}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-vless://$(echo -n "auto:${UUID}@${SERVER_IP_2}:${PORT_GRPC_REALITY}" | base64 -w0)?remarks=${NODE_NAME// /%20}%20grpc-reality&path=grpc&obfs=grpc&tls=1&peer=addons.mozilla.org&pbk=${REALITY_PUBLIC}
-"
-  [ "${ANYTLS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-anytls://${UUID}@${SERVER_IP_1}:${PORT_ANYTLS}?peer=addons.mozilla.org&udp=1&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20anytls
-"
-  [ "${SNELL}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-snell://$(echo -n "chacha20-ietf-poly1305:${UUID}@${SERVER_IP_1}:${PORT_SNELL}" | base64 -w0)?version=6&mode=default&reuse=1&udp=1#${NODE_NAME// /%20}%20snell-v6
-"
-  echo -n "$SHADOWROCKET_SUBSCRIBE" | sed -E '/^[ ]*#|^--/d' | sed '/^$/d' | base64 -w0 > ${WORK_DIR}/subscribe/shadowrocket
-
-  # 生成 V2rayN 订阅文件
-  [ "${XTLS_REALITY}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-vless://${UUID}@${SERVER_IP_1}:${PORT_XTLS_REALITY}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=addons.mozilla.org&fp=firefox&pbk=${REALITY_PUBLIC}&type=tcp&headerType=none#${NODE_NAME// /%20}%20xtls-reality"
-
-  [ "${HYSTERIA2}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-v2rayn://hysteria2/$(echo -n "{\"ConfigType\":7,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} hysteria2\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_HYSTERIA2},\"Password\":\"${UUID}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Cert\":\"${CERT_URL_2}\",\"ProtoExtraObj\":{\"UpMbps\":200,\"DownMbps\":1000}}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
-
-  [ "${TUIC}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-v2rayn://tuic/$(echo -n "{\"ConfigType\":8,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} tuic\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_TUIC},\"Password\":\"${UUID}\",\"Username\":\"${UUID}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Alpn\":\"h3\",\"Cert\":\"${CERT_URL_2}\",\"ProtoExtraObj\":{\"CongestionControl\":\"bbr\"}}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
-
-  [ "${SHADOWTLS}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-v2rayn://shadowtls/$(echo -n "{\"ConfigType\":13,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} ShadowTLS\",\"CustomOutboundObj\":[{\"type\":\"shadowsocks\",\"tag\":\"${NODE_NAME} ShadowTLS\",\"server\":\"${SERVER_IP}\",\"server_port\":${PORT_SHADOWTLS},\"method\":\"${SIP022_METHOD}\",\"password\":\"${SIP022_PASSWORD}\",\"detour\":\"shadowtls-out\",\"udp_over_tcp\":false,\"multiplex\":{\"enabled\":true,\"protocol\":\"h2mux\",\"max_connections\":8,\"min_streams\":16,\"padding\":true,\"brutal\":{\"enabled\":${IS_BRUTAL},\"up_mbps\":1000,\"down_mbps\":1000}}},{\"type\":\"shadowtls\",\"tag\":\"shadowtls-out\",\"server\":\"${SERVER_IP}\",\"server_port\":${PORT_SHADOWTLS},\"version\":3,\"password\":\"${UUID}\",\"tls\":{\"enabled\":true,\"server_name\":\"addons.mozilla.org\",\"utls\":{\"enabled\":true,\"fingerprint\":\"firefox\"}}}]}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
-  [ "${SHADOWSOCKS}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}@${SERVER_IP_1}:$PORT_SHADOWSOCKS" | base64 -w0)#${NODE_NAME// /%20}%20shadowsocks"
-
-  [ "${TROJAN}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-v2rayn://trojan/$(echo -n "{\"ConfigType\":6,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} trojan\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_TROJAN},\"Password\":\"${UUID}\",\"Network\":\"raw\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Cert\":\"${CERT_URL_2}\"}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
-
-  [ "${VMESS_WS}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-vmess://$(echo -n "{ \"v\": \"2\", \"ps\": \"${NODE_NAME} vmess-ws\", \"add\": \"${CDN}\", \"port\": \"443\", \"id\": \"${UUID}\", \"aid\": \"0\", \"scy\": \"aes-128-gcm\", \"net\": \"ws\", \"type\": \"auto\", \"host\": \"${ARGO_DOMAIN}\", \"path\": \"/${UUID}-vmess\", \"tls\": \"tls\", \"sni\": \"${ARGO_DOMAIN}\", \"alpn\": \"\" }" | base64 -w0)"
-
-  [ "${VLESS_WS}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-vless://${UUID}@${CDN}:443?encryption=none&security=tls&sni=${ARGO_DOMAIN}&type=ws&host=${ARGO_DOMAIN}&path=%2F${UUID}-vless%3Fed%3D2560#${NODE_NAME// /%20}%20vless-ws-tls"
-
-  [ "${H2_REALITY}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-v2rayn://vless/$(echo -n "{\"ConfigType\":5,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} h2-reality\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_H2_REALITY},\"Password\":\"${UUID}\",\"Network\":\"raw\",\"StreamSecurity\":\"reality\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Fingerprint\":\"firefox\",\"PublicKey\":\"${REALITY_PUBLIC}\"}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
-
-  [ "${GRPC_REALITY}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-vless://${UUID}@${SERVER_IP_1}:${PORT_GRPC_REALITY}?encryption=none&security=reality&sni=addons.mozilla.org&fp=firefox&pbk=${REALITY_PUBLIC}&type=grpc&serviceName=grpc&mode=gun#${NODE_NAME// /%20}%20grpc-reality"
-
-  [ "${ANYTLS}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-v2rayn://anytls/$(echo -n "{\"ConfigType\":11,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} anytls\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_ANYTLS},\"Password\":\"${UUID}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"addons.mozilla.org\",\"Fingerprint\":\"firefox\",\"Cert\":\"${CERT_URL_2}\"}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
-
-  [ "${SNELL}" = 'true' ] && local V2RAYN_SUBSCRIBE+="
-----------------------------
-v2rayn://snell/$(echo -n "{\"ConfigType\":13,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME} snell-v6\",\"CustomOutboundObj\":{\"type\":\"snell\",\"tag\":\"${NODE_NAME} snell-v6\",\"server\":\"${SERVER_IP}\",\"server_port\":${PORT_SNELL},\"version\":6,\"psk\":\"${UUID}\",\"mode\":\"default\",\"reuse\":true}}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
-
-  echo -n "$V2RAYN_SUBSCRIBE" | sed -E '/^[ ]*#|^[ ]+|^--|^\{|^\}/d' | sed '/^$/d' | base64 -w0 > ${WORK_DIR}/subscribe/v2rayn
-
-  # 生成 Throne 订阅文件
-  [ "${XTLS_REALITY}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-vless://${UUID}@${SERVER_IP_1}:${PORT_XTLS_REALITY}?security=reality&sni=addons.mozilla.org&fp=firefox&pbk=${REALITY_PUBLIC}&type=tcp&flow=xtls-rprx-vision&encryption=none#${NODE_NAME// /%20}%20xtls-reality"
-
-  [ "${HYSTERIA2}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-hysteria2://${UUID}@${SERVER_IP_1}:${PORT_HYSTERIA2}?allowInsecure=false&alpn&security=tls&sni=addons.mozilla.org&upmbps=200&downmbps=1000&security=tls&tls_certificate=${CERT_URL_1}#${NODE_NAME// /%20}%20hysteria2"
-
-  [ "${TUIC}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-tuic://${UUID}:${UUID}@${SERVER_IP_1}:${PORT_TUIC}?congestion_control=bbr&alpn=h3&sni=addons.mozilla.org&udp_relay_mode=native&allow_insecure=0&security=tls&tls_certificate=${CERT_URL_1}#${NODE_NAME// /%20}%20tuic"
-
-  [ "${SHADOWTLS}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-shadowtls://:${UUID}@${SERVER_IP_1}:${PORT_SHADOWTLS}?version=3&security=tls&sni=addons.mozilla.org&fp=chrome#1-tls-not-use
-
-ss://${SIP022_METHOD}:${SIP022_PASSWORD//\//%2F}@127.0.0.1:0#2-ss-not-use"
-
-  [ "${SHADOWSOCKS}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}" | base64 -w0)@${SERVER_IP_1}:$PORT_SHADOWSOCKS#${NODE_NAME// /%20}%20shadowsocks"
-
-  [ "${TROJAN}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-trojan://${UUID}@${SERVER_IP_1}:${PORT_TROJAN}?security=tls&sni=addons.mozilla.org&allowInsecure=0&tls_certificate=${CERT_URL_1}&fp=firefox&type=tcp#${NODE_NAME// /%20}%20trojan"
-
-  [ "${VMESS_WS}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-vmess://$(echo -n "{\"add\":\"${CDN}\",\"aid\":\"0\",\"host\":\"${ARGO_DOMAIN}\",\"id\":\"${UUID}\",\"net\":\"ws\",\"path\":\"/${UUID}-vmess\",\"port\":\"443\",\"ps\":\"${NODE_NAME} vmess-ws\",\"scy\":\"aes-128-gcm\",\"sni\":\"${ARGO_DOMAIN}\",\"tls\":\"tls\",\"type\":\"\",\"v\":\"2\"}" | base64 -w0)
-"
-
-  [ "${VLESS_WS}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-vless://${UUID}@${CDN}:443?security=tls&sni=${ARGO_DOMAIN}&type=ws&path=/${UUID}-vless?ed%3D2560&host=${ARGO_DOMAIN}&encryption=none#${NODE_NAME// /%20}%20vless-ws-tls
-"
-
-  [ "${H2_REALITY}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-vless://${UUID}@${SERVER_IP_1}:${PORT_H2_REALITY}?security=reality&sni=addons.mozilla.org&alpn=h2&fp=firefox&pbk=${REALITY_PUBLIC}&type=http&encryption=none#${NODE_NAME// /%20}%20h2-reality"
-
-  [ "${GRPC_REALITY}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-vless://${UUID}@${SERVER_IP_1}:${PORT_GRPC_REALITY}?security=reality&sni=addons.mozilla.org&fp=firefox&pbk=${REALITY_PUBLIC}&type=grpc&serviceName=grpc&encryption=none#${NODE_NAME// /%20}%20grpc-reality"
-
-  [ "${ANYTLS}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-anytls://${UUID}@${SERVER_IP_1}:${PORT_ANYTLS}?idle_session_check_interval=30s&idle_session_timeout=30s&min_idle_session=5&insecure=0&security=tls&sni=addons.mozilla.org&tls_certificate=${CERT_URL_1}&fp=firefox#${NODE_NAME// /%20}%20anytls"
-
-  [ "${SNELL}" = 'true' ] && local THRONE_SUBSCRIBE+="
-----------------------------
-snell://${UUID}@${SERVER_IP_1}:${PORT_SNELL}?version=6&mode=default&reuse=1#${NODE_NAME// /%20}%20snell-v6
-"
-
-  echo -n "$THRONE_SUBSCRIBE" | sed -E '/^[ ]*#|^--/d' | sed '/^$/d' | base64 -w0 > ${WORK_DIR}/subscribe/throne
-
-  # 生成 Sing-box 订阅文件
-  [ "${XTLS_REALITY}" = 'true' ] &&
-  local OUTBOUND_REPLACE+=" { \"type\": \"vless\", \"tag\": \"${NODE_NAME} xtls-reality\", \"server\":\"${SERVER_IP}\", \"server_port\":${PORT_XTLS_REALITY}, \"uuid\":\"${UUID}\", \"flow\":\"xtls-rprx-vision\", \"tls\":{ \"enabled\":true, \"server_name\":\"addons.mozilla.org\", \"utls\":{ \"enabled\":true, \"fingerprint\":\"firefox\" }, \"reality\":{ \"enabled\":true, \"public_key\":\"${REALITY_PUBLIC}\", \"short_id\":\"\" } }, \"multiplex\": { \"enabled\": false, \"protocol\": \"h2mux\", \"max_connections\": 8, \"min_streams\": 16, \"padding\": false, \"brutal\":{ \"enabled\":false } } }," &&
-  local NODE_REPLACE+="\"${NODE_NAME} xtls-reality\","
-
-  if [ "${HYSTERIA2}" = 'true' ]; then
-    local OUTBOUND_REPLACE+=" { \"type\": \"hysteria2\", \"tag\": \"${NODE_NAME} hysteria2\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_HYSTERIA2},"
-    [[ -n "${PORT_HOPPING_START}" && -n "${PORT_HOPPING_END}" ]] && local OUTBOUND_REPLACE+=" \"server_ports\": [ \"${PORT_HOPPING_START}:${PORT_HOPPING_END}\" ],"
-    local OUTBOUND_REPLACE+=" \"up_mbps\": 200, \"down_mbps\": 1000, \"password\": \"${UUID}\", \"tls\": { \"enabled\": true, \"certificate_public_key_sha256\": [\"$SELF_SIGNED_FINGERPRINT_BASE64\"], \"server_name\": \"addons.mozilla.org\", \"alpn\": [ \"h3\" ] } },"
-    local NODE_REPLACE+="\"${NODE_NAME} hysteria2\","
-  fi
-
-  [ "${TUIC}" = 'true' ] &&
-  local OUTBOUND_REPLACE+=" { \"type\": \"tuic\", \"tag\": \"${NODE_NAME} tuic\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_TUIC}, \"uuid\": \"${UUID}\", \"password\": \"${UUID}\", \"congestion_control\": \"bbr\", \"udp_relay_mode\": \"native\", \"zero_rtt_handshake\": false, \"heartbeat\": \"10s\", \"tls\": { \"enabled\": true, \"certificate_public_key_sha256\": [\"$SELF_SIGNED_FINGERPRINT_BASE64\"], \"server_name\": \"addons.mozilla.org\", \"alpn\": [ \"h3\" ] } }," &&
-  local NODE_REPLACE+="\"${NODE_NAME} tuic\","
-
-  [ "${SHADOWTLS}" = 'true' ] &&
-  local OUTBOUND_REPLACE+=" { \"type\": \"shadowsocks\", \"tag\": \"${NODE_NAME} ShadowTLS\", \"method\": \"${SIP022_METHOD}\", \"password\": \"${SIP022_PASSWORD}\", \"detour\": \"shadowtls-out\", \"udp_over_tcp\": false, \"multiplex\": { \"enabled\": true, \"protocol\": \"h2mux\", \"max_connections\": 8, \"min_streams\": 16, \"padding\": true, \"brutal\":{ \"enabled\":${IS_BRUTAL}, \"up_mbps\":1000, \"down_mbps\":1000 } } }, { \"type\": \"shadowtls\", \"tag\": \"shadowtls-out\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_SHADOWTLS}, \"version\": 3, \"password\": \"${UUID}\", \"tls\": { \"enabled\": true, \"server_name\": \"addons.mozilla.org\", \"utls\": { \"enabled\": true, \"fingerprint\": \"firefox\" } } }," &&
-  local NODE_REPLACE+="\"${NODE_NAME} ShadowTLS\","
-
-  [ "${SHADOWSOCKS}" = 'true' ] &&
-  local OUTBOUND_REPLACE+=" { \"type\": \"shadowsocks\", \"tag\": \"${NODE_NAME} shadowsocks\", \"server\": \"${SERVER_IP}\", \"server_port\": $PORT_SHADOWSOCKS, \"method\": \"${SIP022_METHOD}\", \"password\": \"${SIP022_PASSWORD}\", \"multiplex\": { \"enabled\": true, \"protocol\": \"h2mux\", \"max_connections\": 8, \"min_streams\": 16, \"padding\": true, \"brutal\":{ \"enabled\":${IS_BRUTAL}, \"up_mbps\":1000, \"down_mbps\":1000 } } }," &&
-  local NODE_REPLACE+="\"${NODE_NAME} shadowsocks\","
-
-  [ "${TROJAN}" = 'true' ] &&
-  local OUTBOUND_REPLACE+=" { \"type\": \"trojan\", \"tag\": \"${NODE_NAME} trojan\", \"server\": \"${SERVER_IP}\", \"server_port\": $PORT_TROJAN, \"password\": \"${UUID}\", \"tls\": { \"enabled\":true, \"certificate_public_key_sha256\": [\"$SELF_SIGNED_FINGERPRINT_BASE64\"], \"server_name\":\"addons.mozilla.org\", \"utls\": { \"enabled\":true, \"fingerprint\":\"firefox\" } }, \"multiplex\": { \"enabled\":true, \"protocol\":\"h2mux\", \"max_connections\": 8, \"min_streams\": 16, \"padding\": true, \"brutal\":{ \"enabled\":${IS_BRUTAL}, \"up_mbps\":1000, \"down_mbps\":1000 } } }," &&
-  local NODE_REPLACE+="\"${NODE_NAME} trojan\","
-
-  [ "${VMESS_WS}" = 'true' ] &&
-  local OUTBOUND_REPLACE+=" { \"type\": \"vmess\", \"tag\": \"${NODE_NAME} vmess-ws\", \"server\":\"${CDN}\", \"server_port\":443, \"uuid\": \"${UUID}\", \"security\": \"aes-128-gcm\", \"tls\": { \"enabled\": true, \"server_name\": \"${ARGO_DOMAIN}\", \"insecure\": false, \"utls\": { \"enabled\": true, \"fingerprint\": \"firefox\" } }, \"transport\": { \"type\":\"ws\", \"path\":\"/${UUID}-vmess\", \"headers\": { \"Host\": \"${ARGO_DOMAIN}\" } }, \"multiplex\": { \"enabled\":true, \"protocol\":\"h2mux\", \"max_streams\":16, \"padding\": true, \"brutal\":{ \"enabled\":${IS_BRUTAL}, \"up_mbps\":1000, \"down_mbps\":1000 } } }," && local NODE_REPLACE+="\"${NODE_NAME} vmess-ws\","
-
-  [ "${VLESS_WS}" = 'true' ] &&
-  local OUTBOUND_REPLACE+=" { \"type\": \"vless\", \"tag\": \"${NODE_NAME} vless-ws-tls\", \"server\":\"${CDN}\", \"server_port\":443, \"uuid\": \"${UUID}\", \"tls\": { \"enabled\":true, \"server_name\":\"${ARGO_DOMAIN}\", \"insecure\": false, \"utls\": { \"enabled\":true, \"fingerprint\":\"firefox\" } }, \"transport\": { \"type\":\"ws\", \"path\":\"/${UUID}-vless\", \"headers\": { \"Host\": \"${ARGO_DOMAIN}\" }, \"max_early_data\":2560, \"early_data_header_name\":\"Sec-WebSocket-Protocol\" }, \"multiplex\": { \"enabled\":true, \"protocol\":\"h2mux\", \"max_streams\":16, \"padding\": true, \"brutal\":{ \"enabled\":${IS_BRUTAL}, \"up_mbps\":1000, \"down_mbps\":1000 } } }," &&
-  local NODE_REPLACE+="\"${NODE_NAME} vless-ws-tls\","
-
-  [ "${H2_REALITY}" = 'true' ] &&
-  local OUTBOUND_REPLACE+=" { \"type\": \"vless\", \"tag\": \"${NODE_NAME} h2-reality\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_H2_REALITY}, \"uuid\":\"${UUID}\", \"tls\": { \"enabled\":true, \"server_name\":\"addons.mozilla.org\", \"utls\": { \"enabled\":true, \"fingerprint\":\"firefox\" }, \"reality\":{ \"enabled\":true, \"public_key\":\"${REALITY_PUBLIC}\", \"short_id\":\"\" } }, \"transport\": { \"type\": \"http\" } }," &&
-  local NODE_REPLACE+="\"${NODE_NAME} h2-reality\","
-
-  [ "${GRPC_REALITY}" = 'true' ] &&
-  local OUTBOUND_REPLACE+=" { \"type\": \"vless\", \"tag\": \"${NODE_NAME} grpc-reality\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_GRPC_REALITY}, \"uuid\":\"${UUID}\", \"tls\": { \"enabled\":true, \"server_name\":\"addons.mozilla.org\", \"utls\": { \"enabled\":true, \"fingerprint\":\"firefox\" }, \"reality\":{ \"enabled\":true, \"public_key\":\"${REALITY_PUBLIC}\", \"short_id\":\"\" } }, \"transport\": { \"type\": \"grpc\", \"service_name\": \"grpc\" } }," &&
-  local NODE_REPLACE+="\"${NODE_NAME} grpc-reality\","
-
-  [ "${ANYTLS}" = 'true' ] &&
-  local OUTBOUND_REPLACE+=" { \"type\": \"anytls\", \"tag\": \"${NODE_NAME} anytls\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_ANYTLS}, \"password\": \"${UUID}\", \"idle_session_check_interval\": \"30s\", \"idle_session_timeout\": \"30s\", \"min_idle_session\": 5, \"tls\": { \"enabled\": true, \"certificate_public_key_sha256\": [\"$SELF_SIGNED_FINGERPRINT_BASE64\"], \"server_name\": \"addons.mozilla.org\", \"utls\": { \"enabled\": true, \"fingerprint\": \"firefox\" } } }," &&
-  local NODE_REPLACE+="\"${NODE_NAME} anytls\","
-
-  [ "${SNELL}" = 'true' ] &&
-  local OUTBOUND_REPLACE+=" { \"type\": \"snell\", \"tag\": \"${NODE_NAME} snell-v6\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_SNELL}, \"version\": 6, \"psk\": \"${UUID}\", \"mode\": \"default\", \"reuse\": true }," &&
-  local NODE_REPLACE+="\"${NODE_NAME} snell-v6\","
-
-  # 模板
-  local SING_BOX_JSON=$(wget -qO- --tries=3 --timeout=2 ${SUBSCRIBE_TEMPLATE}/sing-box)
-
-  echo $SING_BOX_JSON | sed "s#\"<OUTBOUND_REPLACE>\",#$OUTBOUND_REPLACE#; s#\"<NODE_REPLACE>\"#${NODE_REPLACE%,}#g" | ${WORK_DIR}/jq > ${WORK_DIR}/subscribe/sing-box
-
-  # 生成二维码 url 文件
-  cat > ${WORK_DIR}/subscribe/qr << EOF
-自适应 Clash / V2rayN / Throne / ShadowRocket / SFI / SFA / SFM 客户端:
-模版:
-https://${ARGO_DOMAIN}/${UUID}/auto
-
-订阅 QRcode:
-模版:
-https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://${ARGO_DOMAIN}/${UUID}/auto
-
-模版:
-$(${WORK_DIR}/qrencode "https://${ARGO_DOMAIN}/${UUID}/auto")
-EOF
-
-  # 生成配置文件
-  EXPORT_LIST_FILE="*******************************************
-┌────────────────┐
-│                │
-│     $(warning "V2rayN")     │
-│                │
-└────────────────┘
-$(info "${V2RAYN_SUBSCRIBE}")
-
-*******************************************
-┌────────────────┐
-│                │
-│  $(warning "ShadowRocket")  │
-│                │
-└────────────────┘
-----------------------------
-$(hint "${SHADOWROCKET_SUBSCRIBE}")
-
-*******************************************
-┌────────────────┐
-│                │
-│  $(warning "Clash Mihomo")  │
-│                │
-└────────────────┘
-----------------------------
-
-$(info "$(sed '1d' <<< "${CLASH_SUBSCRIBE}")")
-
-*******************************************
-┌────────────────┐
-│                │
-│     $(warning "Throne")     │
-│                │
-└────────────────┘
-$(hint "${THRONE_SUBSCRIBE}")
-
-*******************************************
-┌────────────────┐
-│                │
-│    $(warning "Sing-box")    │
-│                │
-└────────────────┘
-----------------------------
-
-$(info "$(echo "{ \"outbounds\":[ ${OUTBOUND_REPLACE%,} ] }" | ${WORK_DIR}/jq)
-
-各客户端配置文件路径: ${WORK_DIR}/subscribe/\n 完整模板可参照:\n https://github.com/chika0801/sing-box-examples/tree/main/Tun")
-"
-
-EXPORT_LIST_FILE+="
-
-*******************************************
-
-$(hint "Index:
-https://${ARGO_DOMAIN}/${UUID}/
-
-QR code:
-https://${ARGO_DOMAIN}/${UUID}/qr
-
-V2rayN 订阅:
-https://${ARGO_DOMAIN}/${UUID}/v2rayn")
-
-$(hint "Throne 订阅:
-https://${ARGO_DOMAIN}/${UUID}/throne")
-
-$(hint "Clash 订阅:
-https://${ARGO_DOMAIN}/${UUID}/clash
-
-sing-box 订阅:
-https://${ARGO_DOMAIN}/${UUID}/sing-box
-
-ShadowRocket 订阅:
-https://${ARGO_DOMAIN}/${UUID}/shadowrocket")
-
-*******************************************
-
-$(info " 自适应 Clash / V2rayN / Throne / ShadowRocket / SFI / SFA / SFM 客户端:
-模版:
-https://${ARGO_DOMAIN}/${UUID}/auto
-
- 订阅 QRcode:
-模版:
-https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://${ARGO_DOMAIN}/${UUID}/auto")
-
-$(hint "模版:")
-$(${WORK_DIR}/qrencode https://${ARGO_DOMAIN}/${UUID}/auto)
-"
-
-  # 生成并显示节点信息
-  echo "$EXPORT_LIST_FILE" > ${WORK_DIR}/list
-  cat ${WORK_DIR}/list
 
   # 显示脚本使用情况数据
   hint "\n*******************************************\n"
@@ -1435,9 +1597,11 @@ update_sing-box() {
 }
 
 # 传参
-while getopts ":Vv" OPTNAME; do
-  case "${OPTNAME,,}" in
-    v ) ACTION=update
+while getopts ":VvNn" OPTNAME; do
+  case "$OPTNAME" in
+    v | V ) ACTION=update ;;
+    n ) ACTION=cert_check ;;
+    N ) ACTION=cert_force_check ;;
   esac
 done
 
@@ -1446,8 +1610,15 @@ case "$ACTION" in
   update )
     update_sing-box
     ;;
+  cert_check )
+    cert_200_guard
+    ;;
+  cert_force_check )
+    cert_200_guard force
+    ;;
   * )
     install
+    cert_200_guard
     # 用 s6-overlay 作为 PID 1 承载守护
     exec /init
 esac

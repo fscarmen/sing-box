@@ -25,20 +25,22 @@
 
 * * *
 ## 1.更新信息
+2026.12.25 v1.3.34 Mihomo Naive output: add Naive HTTPS/QUIC nodes to Clash Mihomo and Clash2 subscriptions based on mihomo docs; Docker adds NAIVE protocol support and synchronized client output; Docker generates the 200-day self-signed cert_200 and the renewal watcher only when NAIVE=true, renewing within the last 24 hours before expiry (reusing the original private key) and rebuilding list/subscriptions offline from cached templates, no cron or restart needed (`-n` check, `-N` force renew); Mihomo Naive 输出：按 mihomo 文档在 Clash Mihomo 与 Clash2 订阅中新增 Naive HTTPS/QUIC 节点；Docker 新增 NAIVE 协议支持与客户端输出同步；Docker 仅在 NAIVE=true 时生成 200 天自签证书 cert_200 与巡检服务，到期前最后 24 小时（尚未过期）复用原私钥续签，并基于本地模板缓存离线重建 list 与各订阅，无需 cron、无需重启 sing-box（`-n` 巡检，`-N` 强制续签）
+
 2026.12.23 v1.3.33 Quick tunnel domain watcher: for ad-hoc (trycloudflare.com) tunnels, the argo daemon now runs a built-in watcher that detects the domain change after a cloudflared restart and refreshes the subscription automatically (sb -n) within 30s, no manual action needed; the watcher lifecycle follows the argo service and is removed when switching to token/Json tunnels; existing installs using a quick tunnel need a reinstall to get this feature; 临时隧道域名守护：临时隧道（trycloudflare.com）在 argo 守护内嵌 watch，cloudflared 重启导致域名变化后 30 秒内自动刷新订阅（sb -n），无需手动干预；watch 跟随 argo 服务开停，切换到 Token/Json 隧道后自动移除；旧版本使用临时隧道的用户需重装以获得该功能
 
 2026.12.10 v1.3.32 Support changing the nginx port in `sb -d`: the Cloudflare tunnel origin, subscription and WebSocket nodes follow the new port; try / Json tunnels sync the origin and restart argo automatically, token tunnels prompt the Cloudflare dashboard; 支持 -d 修改 nginx 端口：Cloudflare 隧道回源、订阅与 WebSocket 节点随之更新，临时 / Json 隧道自动同步回源并重启 argo，Token 隧道提示在 Cloudflare 面板修改
-
-2026.11.17 v1.3.31 1. Add dynamic subscription (render subscription by request Host): a post-install feature, available via `sb -d` only after a fresh install with subscription enabled. Direct node servers follow the access address (IPv4/IPv6/Domain/Tunnel), supporting multi-IP servers and IPv6 address pools; 2. Add the `--SUBSCRIBE` installation argument (`true`=enable subscriptions (default), `false`=disable subscriptions, `dynamic`=enable subscriptions and enable dynamic subscription immediately after installation); the `SUBSCRIBE` setting in the `-f` configuration file works the same way; 3. Add TLS and SNI to VMess client configurations for Clash, V2rayN, Throne, ShadowRocket and sing-box clients; 新增动态订阅（按请求 Host 实时渲染）：安装后功能，需先完成新安装并开启订阅，再通过 `sb -d` 添加；直连节点 server 跟随访问地址（IPv4/IPv6/域名/固定隧道），适配多 IP 机器与 IPv6 地址池; 2. 新增 `--SUBSCRIBE` 安装传参（三值：`true`=开启订阅（默认）、`false`=关闭、`dynamic`=开启订阅并安装后立即开启动态订阅），`-f` 配置文件中 `SUBSCRIBE` 同效; 3. VMess 客户端配置增加 TLS 和 SNI，覆盖 Clash、V2rayN、Throne、ShadowRocket 与 sing-box 客户端
-
-2026.11.07 v1.3.30 Add Snell v6 inbound with V2rayN, Throne, Clash Verge, Shadowrocket and sing-box client configuration output; 新增 Snell v6 入站，并输出 V2rayN、Throne、Clash Verge、Shadowrocket 和 sing-box 客户端配置
-
-2026.10.31 v1.3.29 Hysteria2 流量不再通过 WARP 出站，存量 Hysteria2 专属 WARP 路由自动清理；Hysteria2 Realm 功能保持不变
 
 <details>
     <summary>历史更新 history（点击即可展开或收起）</summary>
 <br>
 
+>2026.11.17 v1.3.31 1. Add dynamic subscription (render subscription by request Host): a post-install feature, available via `sb -d` only after a fresh install with subscription enabled. Direct node servers follow the access address (IPv4/IPv6/Domain/Tunnel), supporting multi-IP servers and IPv6 address pools; 2. Add the `--SUBSCRIBE` installation argument (`true`=enable subscriptions (default), `false`=disable subscriptions, `dynamic`=enable subscriptions and enable dynamic subscription immediately after installation); the `SUBSCRIBE` setting in the `-f` configuration file works the same way; 3. Add TLS and SNI to VMess client configurations for Clash, V2rayN, Throne, ShadowRocket and sing-box clients; 新增动态订阅（按请求 Host 实时渲染）：安装后功能，需先完成新安装并开启订阅，再通过 `sb -d` 添加；直连节点 server 跟随访问地址（IPv4/IPv6/域名/固定隧道），适配多 IP 机器与 IPv6 地址池; 2. 新增 `--SUBSCRIBE` 安装传参（三值：`true`=开启订阅（默认）、`false`=关闭、`dynamic`=开启订阅并安装后立即开启动态订阅），`-f` 配置文件中 `SUBSCRIBE` 同效; 3. VMess 客户端配置增加 TLS 和 SNI，覆盖 Clash、V2rayN、Throne、ShadowRocket 与 sing-box 客户端
+>
+>2026.11.07 v1.3.30 Add Snell v6 inbound with V2rayN, Throne, Clash Verge, Shadowrocket and sing-box client configuration output; 新增 Snell v6 入站，并输出 V2rayN、Throne、Clash Verge、Shadowrocket 和 sing-box 客户端配置
+>
+>2026.10.31 v1.3.29 Hysteria2 流量不再通过 WARP 出站，存量 Hysteria2 专属 WARP 路由自动清理；Hysteria2 Realm 功能保持不变
+>
 >2026.10.22 v1.3.28 sync cloudflared (Argo) in [sb -v], independent from sing-box https://github.com/fscarmen/sing-box/issues/364; [sb -v] 支持同步升级 cloudflared (Argo)，与 Sing-box 相互独立 https://github.com/fscarmen/sing-box/issues/364
 >
 >2026.10.13 v1.3.27 [sb -d]: switch XTLS reality between xtls-rprx-vision and multiplex; [sb -d] 添加 XTLS reality 的 xtls-rprx-vision 与多路复用相互切换
@@ -294,7 +296,7 @@ bash <(wget -qO- https://raw.githubusercontent.com/fscarmen/sing-box/main/sing-b
   --HY2_PORT_HOPPING_RANGE 50000:51000 \
   --HY2_REALM=true \
   --REALITY_PRIVATE=UPO3FWlg6YDJbASYi7KIESibPec_K46edTvDPbqEYFk \
-  --NODE_NAME_CONFIRM bucket
+  --NODE_NAME_CONFIRM sing-box
 ```
 
 </details>
@@ -317,7 +319,7 @@ bash <(wget -qO- https://raw.githubusercontent.com/fscarmen/sing-box/main/sing-b
   --HY2_PORT_HOPPING_RANGE 50000:51000 \
   --HY2_REALM=true \
   --REALITY_PRIVATE=UPO3FWlg6YDJbASYi7KIESibPec_K46edTvDPbqEYFk \
-  --NODE_NAME_CONFIRM bucket
+  --NODE_NAME_CONFIRM sing-box
 ```
 </details>
 
@@ -339,7 +341,7 @@ bash <(wget -qO- https://raw.githubusercontent.com/fscarmen/sing-box/main/sing-b
   --HY2_PORT_HOPPING_RANGE 50000:51000 \
   --HY2_REALM=true \
   --REALITY_PRIVATE=UPO3FWlg6YDJbASYi7KIESibPec_K46edTvDPbqEYFk \
-  --NODE_NAME_CONFIRM bucket
+  --NODE_NAME_CONFIRM sing-box
 ```
 </details>
 
@@ -361,7 +363,7 @@ bash <(wget -qO- https://raw.githubusercontent.com/fscarmen/sing-box/main/sing-b
   --HY2_PORT_HOPPING_RANGE 50000:51000 \
   --HY2_REALM=true \
   --REALITY_PRIVATE=UPO3FWlg6YDJbASYi7KIESibPec_K46edTvDPbqEYFk \
-  --NODE_NAME_CONFIRM bucket
+  --NODE_NAME_CONFIRM sing-box
 ```
 </details>
 
@@ -380,12 +382,12 @@ bash <(wget -qO- https://raw.githubusercontent.com/fscarmen/sing-box/main/sing-b
   --UUID_CONFIRM 20f7fca4-86e5-4ddf-9eed-24142073d197 \
   --SUBSCRIBE=true \
   --ARGO=true \
-  --ARGO_DOMAIN=sb.argo.com \
+  --ARGO_DOMAIN=argo.example.com \
   --ARGO_AUTH='{"AccountTag":"9cc9e3e4d8f29d2a02e297f14f20513a","TunnelSecret":"6AYfKBOoNlPiTAuWg64ZwujsNuERpWLm6pPJ2qpN8PM=","TunnelID":"1ac55430-f4dc-47d5-a850-bdce824c4101"}' \
   --HY2_PORT_HOPPING_RANGE 50000:51000 \
   --HY2_REALM=true \
   --REALITY_PRIVATE=UPO3FWlg6YDJbASYi7KIESibPec_K46edTvDPbqEYFk \
-  --NODE_NAME_CONFIRM bucket
+  --NODE_NAME_CONFIRM sing-box
 ```
 </details>
 
@@ -403,13 +405,13 @@ bash <(wget -qO- https://raw.githubusercontent.com/fscarmen/sing-box/main/sing-b
   --CDN skk.moe \
   --UUID_CONFIRM 20f7fca4-86e5-4ddf-9eed-24142073d197 \
   --ARGO=true \
-  --ARGO_DOMAIN=sb.argo.com \
+  --ARGO_DOMAIN=argo.example.com \
   --ARGO_AUTH='{"AccountTag":"9cc9e3e4d8f29d2a02e297f14f20513a","TunnelSecret":"6AYfKBOoNlPiTAuWg64ZwujsNuERpWLm6pPJ2qpN8PM=","TunnelID":"1ac55430-f4dc-47d5-a850-bdce824c4101"}' \
   --SUBSCRIBE=false \
   --HY2_PORT_HOPPING_RANGE 50000:51000 \
   --HY2_REALM=true \
   --REALITY_PRIVATE=UPO3FWlg6YDJbASYi7KIESibPec_K46edTvDPbqEYFk \
-  --NODE_NAME_CONFIRM bucket
+  --NODE_NAME_CONFIRM sing-box
 ```
 </details>
 
@@ -428,12 +430,12 @@ bash <(wget -qO- https://raw.githubusercontent.com/fscarmen/sing-box/main/sing-b
   --UUID_CONFIRM 20f7fca4-86e5-4ddf-9eed-24142073d197 \
   --SUBSCRIBE=true \
   --ARGO=true \
-  --ARGO_DOMAIN=sb.argo.com \
+  --ARGO_DOMAIN=argo.example.com \
   --ARGO_AUTH='sudo cloudflared service install eyJhIjoiOWNjOWUzZTRkOGYyOWQyYTAyZTI5N2YxNGYyMDUxM2EiLCJ0IjoiOGNiZDA4ZjItNGM0MC00OGY1LTlmZDYtZjlmMWQ0YTcxMjUyIiwicyI6IllXWTFORGN4TW1ZdE5HTXdZUzAwT0RaakxUbGxNMkl0Wm1VMk5URTFOR0l4TkdKayJ9' \
   --HY2_PORT_HOPPING_RANGE 50000:51000 \
   --HY2_REALM=true \
   --REALITY_PRIVATE=UPO3FWlg6YDJbASYi7KIESibPec_K46edTvDPbqEYFk \
-  --NODE_NAME_CONFIRM bucket
+  --NODE_NAME_CONFIRM sing-box
 ```
 </details>
 
@@ -451,13 +453,13 @@ bash <(wget -qO- https://raw.githubusercontent.com/fscarmen/sing-box/main/sing-b
   --CDN skk.moe \
   --UUID_CONFIRM 20f7fca4-86e5-4ddf-9eed-24142073d197 \
   --ARGO=true \
-  --ARGO_DOMAIN=sb.argo.com \
+  --ARGO_DOMAIN=argo.example.com \
   --ARGO_AUTH='gKyflo59sDb5bI_fNr2OWCDnpihMUBIbJ29YsrtS' \
   --SUBSCRIBE=false \
   --HY2_PORT_HOPPING_RANGE 50000:51000 \
   --HY2_REALM=true \
   --REALITY_PRIVATE=UPO3FWlg6YDJbASYi7KIESibPec_K46edTvDPbqEYFk \
-  --NODE_NAME_CONFIRM bucket
+  --NODE_NAME_CONFIRM sing-box
 ```
 </details>
 
@@ -555,11 +557,12 @@ docker run -dit \
     -e H2_REALITY=true \
     -e GRPC_REALITY=true \
     -e ANYTLS=true \
+    -e NAIVE=true \
     -e SNELL=true \
     -e UUID=20f7fca4-86e5-4ddf-9eed-24142073d197 \
-    -e CDN=www.csgo.com \
+    -e CDN=openai.com \
     -e NODE_NAME=sing-box \
-    -e ARGO_DOMAIN=sb.argo.com \
+    -e ARGO_DOMAIN=argo.example.com \
     -e ARGO_AUTH='{"AccountTag":"9cc9e3e4d8f29d2a02e297f14f20513a","TunnelSecret":"6AYfKBOoNlPiTAuWg64ZwujsNuERpWLm6pPJ2qpN8PM=","TunnelID":"1ac55430-f4dc-47d5-a850-bdce824c4101"}' \
     -e REALITY_PRIVATE=UPO3FWlg6YDJbASYi7KIESibPec_K46edTvDPbqEYFk \
     fscarmen/sb
@@ -595,11 +598,12 @@ services:
             - H2_REALITY=true
             - GRPC_REALITY=true
             - ANYTLS=true
+            - NAIVE=true
             - SNELL=true
             - UUID=20f7fca4-86e5-4ddf-9eed-24142073d197
-            - CDN=www.csgo.com
+            - CDN=openai.com
             - NODE_NAME=sing-box
-            - ARGO_DOMAIN=sb.argo.com
+            - ARGO_DOMAIN=argo.example.com
             - ARGO_AUTH=eyJhIjoiOWNjOWUzZTRkOGYyOWQyYTAyZTI5N2YxNGYyMDUxM2EiLCJ0IjoiOGNiZDA4ZjItNGM0MC00OGY1LTlmZDYtZjlmMWQ0YTcxMjUyIiwicyI6IllXWTFORGN4TW1ZdE5HTXdZUzAwT0RaakxUbGxNMkl0Wm1VMk5URTFOR0l4TkdKayJ9
             - REALITY_PRIVATE=UPO3FWlg6YDJbASYi7KIESibPec_K46edTvDPbqEYFk
 ```
@@ -612,6 +616,8 @@ services:
 | 查看节点信息 | `docker exec -it sing-box cat list` |
 | 查看容器日志 | `docker logs -f sing-box` |
 | 更新 Sing-box 版本 | `docker exec -it sing-box bash init.sh -v` |
+| 检查 cert_200 证书（仅 NAIVE=true，到期前 24h 内才续签并更新订阅） | `docker exec -it sing-box bash init.sh -n` |
+| 强制续签 cert_200 并更新订阅（仅 NAIVE=true，忽略到期时间） | `docker exec -it sing-box bash init.sh -N` |
 | 查看容器内存,CPU，网络等资源使用情况 | `docker stats sing-box` |
 | 暂停容器 | docker: `docker stop sing-box`</br> compose: `docker-compose stop` |
 | 停止并删除容器 | docker: `docker rm -f sing-box`</br> compose: `docker-compose down` |
@@ -635,6 +641,7 @@ services:
 | -e H2_REALITY | 是 |      true 为启用 H2 over reality 协议，不需要的话删除本参数或填 false |
 | -e GRPC_REALITY | 是 |    true 为启用 gRPC over reality 协议，不需要的话删除本参数或填 false |
 | -e ANYTLS | 是 |          true 为启用 AnyTLS 协议，不需要的话删除本参数或填 false |
+| -e NAIVE | 是 |           true 为启用 NaiveProxy 协议，不需要的话删除本参数或填 false |
 | -e SNELL | 是 |           true 为启用 Snell v6 协议，不需要的话删除本参数或填 false |
 | -e UUID | 否 | 不指定的话 UUID 将默认随机生成 |
 | -e CDN | 否 | 优选域名，不指定的话将使用 skk.moe |

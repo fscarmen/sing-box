@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # 当前脚本版本号
-VERSION='v1.3.33 (2026.12.23)'
+VERSION='v1.3.34 (2026.12.26)'
 
 # Github 反代加速代理
 GITHUB_PROXY=('https://ghproxy.lvedong.eu.org/' 'https://accel.cloudflare.nyc.mn/')
@@ -59,8 +59,8 @@ mkdir -p "$TEMP_DIR"
 
 E[0]="Language:\n 1. English (default) \n 2. 简体中文"
 C[0]="${E[0]}"
-E[1]="1. Quick tunnel domain watcher: for ad-hoc (trycloudflare.com) tunnels, the argo daemon now runs a built-in watcher that detects the domain change after a cloudflared restart and refreshes the subscription automatically (sb -n) within 30s, no manual action needed; the watcher lifecycle follows the argo service and is removed when switching to token/Json tunnels; existing installs using a quick tunnel need a reinstall to get this feature; 2. [sb -d] supports setting an independent (non-consecutive) port for each protocol, only available after installation via [sb -d] so the install flow stays unchanged; 3. Dynamic Subscription: nginx renders the subscription in real time by request Host, so direct node servers follow the access address (IPv4/IPv6/Domain/Tunnel); WS/CDN/Argo nodes stay unchanged. Enable it after install with sb -d, or set SUBSCRIBE=dynamic / --SUBSCRIBE dynamic during installation; 4. Add TLS and SNI to VMess client configurations for Clash, V2rayN, Throne, ShadowRocket and sing-box clients; 5. Subscription nodes are sorted by each protocol's real listening port in ascending order, and ports are assigned in the order protocols are selected; 6. [sb -d] supports changing the nginx port: the Cloudflare tunnel origin, subscription and WebSocket nodes follow the new port; try / Json tunnels sync the origin and restart argo automatically, token tunnels prompt the Cloudflare dashboard."
-C[1]="1. 临时隧道域名守护：临时隧道（trycloudflare.com）在 argo 守护内嵌 watch，cloudflared 重启导致域名变化后 30 秒内自动刷新订阅（sb -n），无需手动干预；watch 跟随 argo 服务开停，切换到 Token/Json 隧道后自动移除；旧版本使用临时隧道的用户需重装以获得该功能; 2. [sb -d] 支持为各协议设置独立（非连续）端口，仅在安装后通过 [sb -d] 修改，不影响常规安装流程; 3. 动态订阅：nginx 按请求 Host 实时渲染，直连节点 server 跟随访问地址（IPv4/IPv6/域名/固定隧道），WS/CDN/Argo 节点保持原地址不变。可在安装后通过 sb -d 开启，也可在安装时设置 SUBSCRIBE=dynamic 或 --SUBSCRIBE dynamic; 4. VMess 客户端配置增加 TLS 和 SNI，覆盖 Clash、V2rayN、Throne、ShadowRocket 与 sing-box 客户端; 5. 订阅节点按各协议真实监听端口升序排列，端口按选择协议的顺序分配; 6. [sb -d] 支持修改 nginx 端口：Cloudflare 隧道回源、订阅与 WebSocket 节点随之更新，临时 / Json 隧道自动同步回源并重启 argo，Token 隧道提示在 Cloudflare 面板修改。"
+E[1]="1. Quick tunnel domain watcher: for ad-hoc (trycloudflare.com) tunnels, the argo daemon now runs a built-in watcher that detects the domain change after a cloudflared restart and refreshes the subscription automatically (sb -n) within 30s, no manual action needed; the watcher lifecycle follows the argo service and is removed when switching to token/Json tunnels; existing installs using a quick tunnel need a reinstall to get this feature; 2. [sb -d] supports setting an independent (non-consecutive) port for each protocol, only available after installation via [sb -d] so the install flow stays unchanged; 3. Dynamic Subscription: nginx renders the subscription in real time by request Host, so direct node servers follow the access address (IPv4/IPv6/Domain/Tunnel); WS/CDN/Argo nodes stay unchanged. Enable it after install with sb -d, or set SUBSCRIBE=dynamic / --SUBSCRIBE dynamic during installation; 4. Add TLS and SNI to VMess client configurations for Clash, V2rayN, Throne, ShadowRocket and sing-box clients; 5. Subscription nodes are sorted by each protocol's real listening port in ascending order, and ports are assigned in the order protocols are selected; 6. [sb -d] supports changing the nginx port: the Cloudflare tunnel origin, subscription and WebSocket nodes follow the new port; try / Json tunnels sync the origin and restart argo automatically, token tunnels prompt the Cloudflare dashboard; 7. Mihomo Naive output: add Naive HTTPS/QUIC nodes to Clash Mihomo and Clash2 subscriptions based on mihomo docs."
+C[1]="1. 临时隧道域名守护：临时隧道（trycloudflare.com）在 argo 守护内嵌 watch，cloudflared 重启导致域名变化后 30 秒内自动刷新订阅（sb -n），无需手动干预；watch 跟随 argo 服务开停，切换到 Token/Json 隧道后自动移除；旧版本使用临时隧道的用户需重装以获得该功能; 2. [sb -d] 支持为各协议设置独立（非连续）端口，仅在安装后通过 [sb -d] 修改，不影响常规安装流程; 3. 动态订阅：nginx 按请求 Host 实时渲染，直连节点 server 跟随访问地址（IPv4/IPv6/域名/固定隧道），WS/CDN/Argo 节点保持原地址不变。可在安装后通过 sb -d 开启，也可在安装时设置 SUBSCRIBE=dynamic 或 --SUBSCRIBE dynamic; 4. VMess 客户端配置增加 TLS 和 SNI，覆盖 Clash、V2rayN、Throne、ShadowRocket 与 sing-box 客户端; 5. 订阅节点按各协议真实监听端口升序排列，端口按选择协议的顺序分配; 6. [sb -d] 支持修改 nginx 端口：Cloudflare 隧道回源、订阅与 WebSocket 节点随之更新，临时 / Json 隧道自动同步回源并重启 argo，Token 隧道提示在 Cloudflare 面板修改; 7. Mihomo Naive 输出：按 mihomo 文档在 Clash Mihomo 与 Clash2 订阅中新增 Naive HTTPS/QUIC 节点"
 E[2]="Downloading Sing-box. Please wait a seconds ..."
 C[2]="下载 Sing-box 中，请稍等 ..."
 E[3]="Input errors up to 5 times.The script is aborted."
@@ -6428,17 +6428,19 @@ export_list() {
   [ "$IS_INSTALL" != 'install' ] && fetch_nodes_value
 
   # 节点排序：按协议真实监听端口数值升序，端口并列时保留 NODE_TAG 原次序。
-  # 非数值端口保持原样输出，排序键兜底放到末尾，避免比较报错。
+  # 非数值端口兜底 65536 排到末尾，避免比较报错。
+  # SB_NODE_ORDER：启用节点下标按端口升序；SB_CHUNK_POS：节点下标 → 切块结果中的位置。
   local -a SB_PORT=("$PORT_XTLS_REALITY" "$PORT_HYSTERIA2" "$PORT_TUIC" "$PORT_SHADOWTLS" "$PORT_SHADOWSOCKS" "$PORT_TROJAN" "$PORT_VMESS_WS" "$PORT_VLESS_WS" "$PORT_H2_REALITY" "$PORT_GRPC_REALITY" "$PORT_ANYTLS" "$PORT_NAIVE" "$PORT_SNELL")
-  local -a SB_SORT_KEY=() SB_ENABLED_NODES=() SB_NODE_ORDER=()
+  local -a SB_SORT_KEY=() SB_NODE_ORDER=() SB_CHUNK_POS=()
   local sb_i sb_j sb_key_port sb_key_idx sb_prev_idx
   for sb_i in "${!SB_PORT[@]}"; do
     [ -n "${SB_PORT[sb_i]}" ] || continue
-    SB_ENABLED_NODES+=("$sb_i")
+    SB_CHUNK_POS[sb_i]=${#SB_NODE_ORDER[@]}
+    SB_NODE_ORDER+=("$sb_i")
     [[ "${SB_PORT[sb_i]}" =~ ^[0-9]+$ ]] && SB_SORT_KEY[sb_i]=${SB_PORT[sb_i]} || SB_SORT_KEY[sb_i]=65536
   done
-  SB_NODE_ORDER=("${SB_ENABLED_NODES[@]}")
-  for ((sb_i=1; sb_i<${#SB_NODE_ORDER[@]}; sb_i++)); do
+  local SB_NODE_COUNT=${#SB_NODE_ORDER[@]}
+  for ((sb_i=1; sb_i<SB_NODE_COUNT; sb_i++)); do
     sb_key_idx=${SB_NODE_ORDER[sb_i]} && sb_key_port=${SB_SORT_KEY[sb_key_idx]}
     for ((sb_j=sb_i-1; sb_j>=0; sb_j--)); do
       sb_prev_idx=${SB_NODE_ORDER[sb_j]}
@@ -6449,19 +6451,12 @@ export_list() {
   done
 
   # 把已按固定次序拼好的订阅串切成节点块，再按 SB_NODE_ORDER 重排；各格式的注释/分隔线由 sed 过滤。
-  # node_ids：该格式实际输出的节点下标（对应 SB_PORT），clash/proxies 不输出 naive(11)。
-  local SB_ALL_NODE_IDS='0 1 2 3 4 5 6 7 8 9 10 11 12'
-  local SB_CLASH_NODE_IDS='0 1 2 3 4 5 6 7 8 9 10 12'
+  # 各格式均输出全部启用节点，切块顺序即 SB_PORT 下标升序，故用 SB_CHUNK_POS 直接定位；
+  # 新增协议只需在 SB_PORT 数组追加一项，排序与切块自动跟上，无需再维护任何手工 ID 串。
   _sb_reorder_chunks() {
-    local input="$1" mode="$2" node_ids="$3" chunk='' line
-    local -a chunks=() format_nodes=() format_order=()
-    local sb_node_idx sb_pos
-    for sb_node_idx in "${SB_ENABLED_NODES[@]}"; do
-      [[ " $node_ids " == *" $sb_node_idx "* ]] && format_nodes+=("$sb_node_idx")
-    done
-    for sb_node_idx in "${SB_NODE_ORDER[@]}"; do
-      [[ " $node_ids " == *" $sb_node_idx "* ]] && format_order+=("$sb_node_idx")
-    done
+    local input="$1" mode="$2" chunk='' line
+    local -a chunks=()
+    local sb_node_idx
     case "$mode" in
       clash)
         while IFS= read -r line; do
@@ -6478,20 +6473,6 @@ export_list() {
           fi
         done <<< "$input"
         [ -n "$chunk" ] && chunks+=("$chunk")
-        # naive 的 http2 / quic 两段之间多一个分隔线，合并回同一个节点块
-        if [ "${#chunks[@]}" -eq $(( ${#format_nodes[@]} + 1 )) ]; then
-          local -a sb_merged=()
-          local sb_merge_i
-          for ((sb_merge_i=0; sb_merge_i<${#chunks[@]}; sb_merge_i++)); do
-            if [[ "${chunks[sb_merge_i]}" == *naive* ]] && [[ "${chunks[sb_merge_i+1]:-}" == *naive* ]]; then
-              sb_merged+=("${chunks[sb_merge_i]}${chunks[sb_merge_i+1]}")
-              sb_merge_i=$((sb_merge_i+1))
-            else
-              sb_merged+=("${chunks[sb_merge_i]}")
-            fi
-          done
-          chunks=("${sb_merged[@]}")
-        fi
         ;;
       shadowrocket)
         while IFS= read -r line; do
@@ -6505,12 +6486,23 @@ export_list() {
         [ -n "$chunk" ] && chunks+=("$chunk")
         ;;
     esac
-    [ "${#chunks[@]}" -eq "${#format_nodes[@]}" ] || { printf '%s' "$input"; return; }
-    for sb_node_idx in "${format_order[@]}"; do
-      for sb_pos in "${!format_nodes[@]}"; do
-        [ "${format_nodes[sb_pos]}" -eq "$sb_node_idx" ] && break
+    # naive 的 http2 / quic 两段之间多一个分隔线/行，合并回同一个节点块（clash 与 v2rayn/throne 共用）
+    if [ "${#chunks[@]}" -eq $(( SB_NODE_COUNT + 1 )) ]; then
+      local -a sb_merged=()
+      local sb_merge_i
+      for ((sb_merge_i=0; sb_merge_i<${#chunks[@]}; sb_merge_i++)); do
+        if [[ "${chunks[sb_merge_i]}" == *naive* ]] && [[ "${chunks[sb_merge_i+1]:-}" == *naive* ]]; then
+          sb_merged+=("${chunks[sb_merge_i]}${chunks[sb_merge_i+1]}")
+          sb_merge_i=$((sb_merge_i+1))
+        else
+          sb_merged+=("${chunks[sb_merge_i]}")
+        fi
       done
-      printf '%s' "${chunks[sb_pos]}"
+      chunks=("${sb_merged[@]}")
+    fi
+    [ "${#chunks[@]}" -eq "$SB_NODE_COUNT" ] || { printf '%s' "$input"; return; }
+    for sb_node_idx in "${SB_NODE_ORDER[@]}"; do
+      printf '%s' "${chunks[SB_CHUNK_POS[sb_node_idx]]}"
     done
   }
 
@@ -6571,9 +6563,6 @@ export_list() {
 
   local CERT_URL_1=$(awk '{printf "%s,", $0}' ${WORK_DIR}/cert/cert.pem | sed 's/ /%20/g; s/,$//') &&
   local CERT_URL_2=$(awk '{printf "%s\\r\\n", $0}' ${WORK_DIR}/cert/cert.pem)
-  [ -s ${WORK_DIR}/cert/cert_200.pem ] &&
-  local CERT_200_URL_1=$(awk '{printf "%s,", $0}' ${WORK_DIR}/cert/cert_200.pem | sed 's/,$//') &&
-  local CERT_200_URL_2=$(awk '{printf "%s\\r\\n", $0}' ${WORK_DIR}/cert/cert_200.pem)
 
   # 从自签证书的 SAN 中读取当前使用的 SNI，优先取 SAN，退回到 CN
   local TLS_SERVER=$(openssl x509 -noout -ext subjectAltName -in ${WORK_DIR}/cert/cert.pem 2>/dev/null | awk -F 'DNS:' '/DNS:/{gsub(/,.*/, "", $2); print $2}')
@@ -6588,6 +6577,10 @@ export_list() {
 
     # 获取 naive 自签名证书的指纹
     local SELF_SIGNED_200_FINGERPRINT_SHA256=$(openssl x509 -fingerprint -noout -sha256 -in ${WORK_DIR}/cert/cert_200.pem | awk -F '=' '{print $NF}')
+
+    # cert_200 单行证书变量仅 naive 各订阅使用，在 ssl_certificate 之后读取，确保证书已生成/更新
+    local CERT_200_URL_1=$(awk '{printf "%s,", $0}' ${WORK_DIR}/cert/cert_200.pem | sed 's/,$//')
+    local CERT_200_URL_2=$(awk '{printf "%s\\r\\n", $0}' ${WORK_DIR}/cert/cert_200.pem)
   fi
 
   # 生成各订阅文件
@@ -6680,7 +6673,7 @@ export_list() {
     fi
   fi
 
-  [ -n "$PORT_H2_REALITY" ] && local CLASH_H2_REALITY="- {name: \"${NODE_NAME[19]} ${NODE_TAG[8]}\", type: vless, server: ${SERVER_IP}, port: ${PORT_H2_REALITY}, uuid: ${UUID[19]}, network: http, tls: true, servername: ${TLS_SERVER}, client-fingerprint: ${FINGER_PRINT}, reality-opts: { public-key: ${REALITY_PUBLIC[19]}, short-id: \"\" }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ -n "$PORT_H2_REALITY" ] && local CLASH_H2_REALITY="- {name: \"${NODE_NAME[19]} ${NODE_TAG[8]}\", type: vless, server: ${SERVER_IP}, port: ${PORT_H2_REALITY}, uuid: ${UUID[19]}, network: h2, tls: true, servername: ${TLS_SERVER}, client-fingerprint: ${FINGER_PRINT}, reality-opts: { public-key: ${REALITY_PUBLIC[19]}, short-id: \"\" }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_H2_REALITY
 "
@@ -6695,13 +6688,24 @@ export_list() {
   $CLASH_ANYTLS
 "
 
+  # mihomo Naive 出站：protocol 支持 https / quic，UDP 需同时开启 udp-over-tcp；ca 复用 CERT_200_URL_2 单行证书
+  if [ -n "$PORT_NAIVE" ]; then
+    local CLASH_NAIVE_HTTP2="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", protocol: https, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: ${TLS_SERVER}, ca: \"${CERT_200_URL_2}\" }" &&
+    local CLASH_NAIVE_QUIC="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", protocol: quic, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: ${TLS_SERVER}, ca: \"${CERT_200_URL_2}\" }" &&
+    local CLASH_SUBSCRIBE+="
+  $CLASH_NAIVE_HTTP2
+
+  $CLASH_NAIVE_QUIC
+"
+  fi
+
   [ -n "$PORT_SNELL" ] && local CLASH_SNELL="- {name: \"${NODE_NAME[23]} ${NODE_TAG[12]}\", type: snell, server: ${SERVER_IP}, port: ${PORT_SNELL}, psk: \"${UUID[23]}\", version: 6, mode: default, udp: true, reuse: true }" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_SNELL
 "
 
   # 排序结果同时供订阅文件与 list 展示复用，避免同一格式重复切块排序
-  local SB_CLASH_SORTED=$(_sb_reorder_chunks "${CLASH_SUBSCRIBE#proxies:}" clash "$SB_CLASH_NODE_IDS")
+  local SB_CLASH_SORTED=$(_sb_reorder_chunks "${CLASH_SUBSCRIBE#proxies:}" clash)
   echo -n $'proxies:\n'"$SB_CLASH_SORTED" | sed -E '/^[ ]*#|^--/d; /^$/d' > ${SUB_OUT_DIR}/proxies
 
   # 后台生成 clash 订阅配置文件
@@ -6710,24 +6714,20 @@ export_list() {
     cat ${SUB_TPL_SRC}/clash | sed "s#NODE_NAME#${NODE_NAME_CONFIRM}#g; s#PROXY_PROVIDERS_URL#$SUBSCRIBE_ADDRESS/${UUID_CONFIRM}/proxies#" > ${SUB_OUT_DIR}/clash
 
     # 模板2: 不使用 proxy providers
-    CLASH2_PORT=("$PORT_XTLS_REALITY" "$PORT_HYSTERIA2" "$PORT_TUIC" "$PORT_SHADOWTLS" "$PORT_SHADOWSOCKS" "$PORT_TROJAN" "$PORT_VMESS_WS" "$PORT_VLESS_WS" "$PORT_GRPC_REALITY" "$PORT_ANYTLS" "$PORT_SNELL")
-    CLASH2_PROXY_INSERT=("$CLASH_XTLS_REALITY" "$CLASH_HYSTERIA2" "$CLASH_TUIC" "$CLASH_SHADOWTLS" "$CLASH_SHADOWSOCKS" "$CLASH_TROJAN" "$CLASH_VMESS_WS" "$CLASH_VLESS_WS" "$CLASH_GRPC_REALITY" "$CLASH_ANYTLS" "$CLASH_SNELL")
-    CLASH2_PROXY_GROUPS_INSERT=("- ${NODE_NAME[11]} ${NODE_TAG[0]}" "- ${NODE_NAME[12]} ${NODE_TAG[1]}" "- ${NODE_NAME[13]} ${NODE_TAG[2]}" "- ${NODE_NAME[14]} ${NODE_TAG[3]}" "- ${NODE_NAME[15]} ${NODE_TAG[4]}" "- ${NODE_NAME[16]} ${NODE_TAG[5]}" "- ${NODE_NAME[17]} ${NODE_TAG[6]}" "- ${NODE_NAME[18]} ${NODE_TAG[7]}" "- ${NODE_NAME[20]} ${NODE_TAG[9]}" "- ${NODE_NAME[21]} ${NODE_TAG[10]}" "- ${NODE_NAME[23]} ${NODE_TAG[12]}")
+    CLASH2_PORT=("$PORT_XTLS_REALITY" "$PORT_HYSTERIA2" "$PORT_TUIC" "$PORT_SHADOWTLS" "$PORT_SHADOWSOCKS" "$PORT_TROJAN" "$PORT_VMESS_WS" "$PORT_VLESS_WS" "$PORT_H2_REALITY" "$PORT_GRPC_REALITY" "$PORT_ANYTLS" "$PORT_NAIVE" "$PORT_SNELL")
+    CLASH2_PROXY_INSERT=("$CLASH_XTLS_REALITY" "$CLASH_HYSTERIA2" "$CLASH_TUIC" "$CLASH_SHADOWTLS" "$CLASH_SHADOWSOCKS" "$CLASH_TROJAN" "$CLASH_VMESS_WS" "$CLASH_VLESS_WS" "$CLASH_H2_REALITY" "$CLASH_GRPC_REALITY" "$CLASH_ANYTLS" "$CLASH_NAIVE_HTTP2
+  $CLASH_NAIVE_QUIC" "$CLASH_SNELL")
+    CLASH2_PROXY_GROUPS_INSERT=("- ${NODE_NAME[11]} ${NODE_TAG[0]}" "- ${NODE_NAME[12]} ${NODE_TAG[1]}" "- ${NODE_NAME[13]} ${NODE_TAG[2]}" "- ${NODE_NAME[14]} ${NODE_TAG[3]}" "- ${NODE_NAME[15]} ${NODE_TAG[4]}" "- ${NODE_NAME[16]} ${NODE_TAG[5]}" "- ${NODE_NAME[17]} ${NODE_TAG[6]}" "- ${NODE_NAME[18]} ${NODE_TAG[7]}" "- ${NODE_NAME[19]} ${NODE_TAG[8]}" "- ${NODE_NAME[20]} ${NODE_TAG[9]}" "- ${NODE_NAME[21]} ${NODE_TAG[10]}" "- ${NODE_NAME[22]} ${NODE_TAG[11]} http2
+      - ${NODE_NAME[22]} ${NODE_TAG[11]} quic" "- ${NODE_NAME[23]} ${NODE_TAG[12]}")
 
-    # 按真实监听端口同步重排 Clash2 三数组；h2-reality / naive 本就不在 Clash2 中
-    local -a CLASH2_NODE_INDEX=(0 1 2 3 4 5 6 7 9 10 12) CLASH2_ORDER=() CLASH2_PORT_SORTED=() CLASH2_PROXY_SORTED=() CLASH2_GROUP_SORTED=()
-    local clash2_idx clash2_pos
+    # 按真实监听端口同步重排 Clash2 三数组：三数组下标与 SB_PORT 下标一一对应，
+    # 直接按 SB_NODE_ORDER 顺序取值即可，新增协议时自动跟上，无需手工维护
+    local -a CLASH2_PORT_SORTED=() CLASH2_PROXY_SORTED=() CLASH2_GROUP_SORTED=()
+    local clash2_idx
     for clash2_idx in "${SB_NODE_ORDER[@]}"; do
-      case "$clash2_idx" in 8|11) continue ;; esac
-      CLASH2_ORDER+=("$clash2_idx")
-    done
-    for clash2_idx in "${CLASH2_ORDER[@]}"; do
-      for clash2_pos in "${!CLASH2_NODE_INDEX[@]}"; do
-        [ "${CLASH2_NODE_INDEX[clash2_pos]}" -eq "$clash2_idx" ] && break
-      done
-      CLASH2_PORT_SORTED+=("${CLASH2_PORT[clash2_pos]}")
-      CLASH2_PROXY_SORTED+=("${CLASH2_PROXY_INSERT[clash2_pos]}")
-      CLASH2_GROUP_SORTED+=("${CLASH2_PROXY_GROUPS_INSERT[clash2_pos]}")
+      CLASH2_PORT_SORTED+=("${CLASH2_PORT[clash2_idx]}")
+      CLASH2_PROXY_SORTED+=("${CLASH2_PROXY_INSERT[clash2_idx]}")
+      CLASH2_GROUP_SORTED+=("${CLASH2_PROXY_GROUPS_INSERT[clash2_idx]}")
     done
     CLASH2_PORT=("${CLASH2_PORT_SORTED[@]}")
     CLASH2_PROXY_INSERT=("${CLASH2_PROXY_SORTED[@]}")
@@ -6845,13 +6845,13 @@ anytls://${UUID[21]}@${SERVER_IP_1}:${PORT_ANYTLS}?peer=${TLS_SERVER}&udp=1&hpkp
   [ -n "$PORT_NAIVE" ] && local SHADOWROCKET_SUBSCRIBE+="
 http2://$(echo -n "${UUID[22]}:${UUID[22]}@${SERVER_IP_2}:${PORT_NAIVE}" | base64 -w0)?peer=${TLS_SERVER}&alpn=h2,http/1.1&padding=1&uot=2&hpkp=${SELF_SIGNED_200_FINGERPRINT_SHA256}#${NODE_NAME[22]// /%20}%20${NODE_TAG[11]}%20http2
 
-http3://$(echo -n "${UUID[22]}:${UUID[22]}@${SERVER_IP_2}:${PORT_NAIVE}" | base64 -w0)?peer=${TLS_SERVER}&alpn=h3&padding=1&hpkp=${SELF_SIGNED_200_FINGERPRINT_SHA256}#${NODE_NAME[22]// /%20}%20${NODE_TAG[11]}%20http3
+http3://$(echo -n "${UUID[22]}:${UUID[22]}@${SERVER_IP_2}:${PORT_NAIVE}" | base64 -w0)?peer=${TLS_SERVER}&alpn=h3&padding=1&hpkp=${SELF_SIGNED_200_FINGERPRINT_SHA256}#${NODE_NAME[22]// /%20}%20${NODE_TAG[11]}%20quic
 "
 
   [ -n "$PORT_SNELL" ] && local SHADOWROCKET_SUBSCRIBE+="
 snell://$(echo -n "chacha20-ietf-poly1305:${UUID[23]}@${SERVER_IP_1}:${PORT_SNELL}" | base64 -w0)?version=6&mode=default&reuse=1&udp=1#${NODE_NAME[23]// /%20}%20${NODE_TAG[12]}
 "
-  local SB_SHADOWROCKET_SORTED=$(_sb_reorder_chunks "$SHADOWROCKET_SUBSCRIBE" shadowrocket "$SB_ALL_NODE_IDS")
+  local SB_SHADOWROCKET_SORTED=$(_sb_reorder_chunks "$SHADOWROCKET_SUBSCRIBE" shadowrocket)
   echo -n "$SB_SHADOWROCKET_SORTED" | sed -E '/^[ ]*#|^--/d; /^$/d' | base64 -w0 > ${SUB_OUT_DIR}/shadowrocket
 
   # 生成 V2rayN 订阅文件
@@ -6948,7 +6948,7 @@ v2rayn://naive/$(echo -n "{\"ConfigType\":12,\"CoreType\":24,\"ConfigVersion\":4
 ----------------------------
 v2rayn://snell/$(echo -n "{\"ConfigType\":13,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME[23]} ${NODE_TAG[12]}\",\"CustomOutboundObj\":{\"type\":\"snell\",\"tag\":\"${NODE_NAME[23]} ${NODE_TAG[12]}\",\"server\":\"${SERVER_IP}\",\"server_port\":${PORT_SNELL},\"version\":6,\"psk\":\"${UUID[23]}\",\"mode\":\"default\",\"reuse\":true}}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
 
-  local SB_V2RAYN_SORTED=$(_sb_reorder_chunks "$V2RAYN_SUBSCRIBE" v2rayn "$SB_ALL_NODE_IDS")
+  local SB_V2RAYN_SORTED=$(_sb_reorder_chunks "$V2RAYN_SUBSCRIBE" v2rayn)
   echo -n "$SB_V2RAYN_SORTED" | sed -E '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/d; /^[ ]*#|^[ ]+|^\{|^\}/d; /^$/d' | base64 -w0 > ${SUB_OUT_DIR}/v2rayn
 
   # 生成 Throne 订阅文件
@@ -7048,7 +7048,7 @@ naive+quic://${UUID[22]}:${UUID[22]}@${SERVER_IP_1}:${PORT_NAIVE}?congestion_con
 ----------------------------
 snell://${UUID[23]}@${SERVER_IP_1}:${PORT_SNELL}?version=6&mode=default&reuse=1#${NODE_NAME[23]// /%20}%20${NODE_TAG[12]}"
 
-  local SB_THRONE_SORTED=$(_sb_reorder_chunks "$THRONE_SUBSCRIBE" throne "$SB_ALL_NODE_IDS")
+  local SB_THRONE_SORTED=$(_sb_reorder_chunks "$THRONE_SUBSCRIBE" throne)
   echo -n "$SB_THRONE_SORTED" | sed -E '/^[ ]*#|^--/d; /^$/d' | base64 -w0 > ${SUB_OUT_DIR}/throne
 
   # 生成 Sing-box 订阅文件
@@ -7215,7 +7215,10 @@ EOF
 
   # list 展示与订阅文件共用同一份排序结果，避免二次切块排序
   local LIST_V2RAYN="$SB_V2RAYN_SORTED" LIST_SHADOWROCKET="$SB_SHADOWROCKET_SORTED"
-  local LIST_CLASH="$SB_CLASH_SORTED" LIST_THRONE="$SB_THRONE_SORTED"
+  local LIST_THRONE="$SB_THRONE_SORTED"
+  # clash naive 节点的 ca 含 \r\n 字面量，info()/hint() 的 echo -e 会把它解释成真实换行导致证书多行展开，
+  # 展示前再转义一层，使终端显示与订阅文件一致的单行 \r\n 字面量
+  local LIST_CLASH="${SB_CLASH_SORTED//\\r\\n/\\\\r\\\\n}"
 
   # 生成配置文件
   EXPORT_LIST_FILE="*******************************************
