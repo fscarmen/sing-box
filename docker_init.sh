@@ -76,13 +76,7 @@ export_subscriptions() {
   fi
 
   # IPv6 时的 IP 处理
-  if [[ "$SERVER_IP" =~ : ]]; then
-    SERVER_IP_1="[$SERVER_IP]"
-    SERVER_IP_2="[[$SERVER_IP]]"
-  else
-    SERVER_IP_1="$SERVER_IP"
-    SERVER_IP_2="$SERVER_IP"
-  fi
+  [[ "$SERVER_IP" =~ : ]] && SERVER_IP_1="[$SERVER_IP]" || SERVER_IP_1="$SERVER_IP"
 
   # 生成各订阅文件
   # 生成 Clash proxy providers 订阅文件
@@ -137,8 +131,8 @@ export_subscriptions() {
 
   # mihomo Naive 出站：protocol 支持 https / quic，UDP 需同时开启 udp-over-tcp；ca 复用 CERT_200_URL_2 单行证书
   if [ "${NAIVE}" = 'true' ]; then
-    local CLASH_NAIVE_HTTP2="- {name: \"${NODE_NAME} naive http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", protocol: https, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: addons.mozilla.org, ca: \"${CERT_200_URL_2}\" }" &&
-    local CLASH_NAIVE_QUIC="- {name: \"${NODE_NAME} naive quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", protocol: quic, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: addons.mozilla.org, ca: \"${CERT_200_URL_2}\" }" &&
+    local CLASH_NAIVE_HTTP2="- {name: \"${NODE_NAME} naive http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", protocol: https, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: addons.mozilla.org, ca: \"${CERT_200_URL_2}\", fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\" }" &&
+    local CLASH_NAIVE_QUIC="- {name: \"${NODE_NAME} naive quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", protocol: quic, quic: true, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, quic-congestion-control: bbr, sni: addons.mozilla.org, ca: \"${CERT_200_URL_2}\", fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\" }" &&
     local CLASH_SUBSCRIBE+="
   $CLASH_NAIVE_HTTP2
 
@@ -166,19 +160,19 @@ export_subscriptions() {
 
   # 生成 ShadowRocket 订阅配置文件
   [ "${XTLS_REALITY}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-vless://$(echo -n "auto:${UUID}@${SERVER_IP_2}:${PORT_XTLS_REALITY}" | base64 -w0)?remarks=${NODE_NAME// /%20}%20xtls-reality&obfs=none&tls=1&peer=addons.mozilla.org&xtls=2&pbk=${REALITY_PUBLIC}
+vless://$(echo -n "auto:${UUID}@${SERVER_IP_1}:${PORT_XTLS_REALITY}" | base64 -w0)?remarks=${NODE_NAME// /%20}%20xtls-reality&obfs=none&tls=1&peer=addons.mozilla.org&xtls=2&pbk=${REALITY_PUBLIC}
 "
   [ "${HYSTERIA2}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
 hysteria2://${UUID}@${SERVER_IP_1}:${PORT_HYSTERIA2}?peer=addons.mozilla.org&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}&obfs=none#${NODE_NAME// /%20}%20hysteria2
 "
   [ "${TUIC}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-tuic://${UUID}:${UUID}@${SERVER_IP_2}:${PORT_TUIC}?peer=addons.mozilla.org&congestion_control=bbr&udp_relay_mode=native&alpn=h3&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20tuic
+tuic://${UUID}:${UUID}@${SERVER_IP_1}:${PORT_TUIC}?peer=addons.mozilla.org&congestion_control=bbr&udp_relay_mode=native&alpn=h3&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20tuic
 "
   [ "${SHADOWTLS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}@${SERVER_IP_2}:${PORT_SHADOWTLS}" | base64 -w0)?shadow-tls=$(echo -n "{\"version\":\"3\",\"host\":\"addons.mozilla.org\",\"password\":\"${UUID}\"}" | base64 -w0)#${NODE_NAME// /%20}%20ShadowTLS
+ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}@${SERVER_IP_1}:${PORT_SHADOWTLS}" | base64 -w0)?shadow-tls=$(echo -n "{\"version\":\"3\",\"host\":\"addons.mozilla.org\",\"password\":\"${UUID}\"}" | base64 -w0)#${NODE_NAME// /%20}%20ShadowTLS
 "
   [ "${SHADOWSOCKS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}@${SERVER_IP_2}:$PORT_SHADOWSOCKS" | base64 -w0)#${NODE_NAME// /%20}%20shadowsocks
+ss://$(echo -n "${SIP022_METHOD}:${SIP022_PASSWORD}@${SERVER_IP_1}:$PORT_SHADOWSOCKS" | base64 -w0)#${NODE_NAME// /%20}%20shadowsocks
 "
   [ "${TROJAN}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
 trojan://${UUID}@${SERVER_IP_1}:$PORT_TROJAN?peer=addons.mozilla.org&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20trojan
@@ -193,18 +187,18 @@ vless://$(echo -n "auto:${UUID}@${CDN}:443" | base64 -w0)?remarks=${NODE_NAME// 
 "
   [ "${H2_REALITY}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
 ----------------------------
-vless://$(echo -n auto:${UUID}@${SERVER_IP_2}:${PORT_H2_REALITY} | base64 -w0)?remarks=${NODE_NAME// /%20}%20h2-reality&path=/&obfs=h2&tls=1&peer=addons.mozilla.org&alpn=h2&mux=1&pbk=${REALITY_PUBLIC}
+vless://$(echo -n auto:${UUID}@${SERVER_IP_1}:${PORT_H2_REALITY} | base64 -w0)?remarks=${NODE_NAME// /%20}%20h2-reality&path=/&obfs=h2&tls=1&peer=addons.mozilla.org&alpn=h2&mux=1&pbk=${REALITY_PUBLIC}
 "
   [ "${GRPC_REALITY}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-vless://$(echo -n "auto:${UUID}@${SERVER_IP_2}:${PORT_GRPC_REALITY}" | base64 -w0)?remarks=${NODE_NAME// /%20}%20grpc-reality&path=grpc&obfs=grpc&tls=1&peer=addons.mozilla.org&pbk=${REALITY_PUBLIC}
+vless://$(echo -n "auto:${UUID}@${SERVER_IP_1}:${PORT_GRPC_REALITY}" | base64 -w0)?remarks=${NODE_NAME// /%20}%20grpc-reality&path=grpc&obfs=grpc&tls=1&peer=addons.mozilla.org&pbk=${REALITY_PUBLIC}
 "
   [ "${ANYTLS}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
 anytls://${UUID}@${SERVER_IP_1}:${PORT_ANYTLS}?peer=addons.mozilla.org&udp=1&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20anytls
 "
   [ "${NAIVE}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
-http2://$(echo -n "${UUID}:${UUID}@${SERVER_IP_2}:${PORT_NAIVE}" | base64 -w0)?peer=addons.mozilla.org&alpn=h2,http/1.1&padding=1&uot=2&hpkp=${SELF_SIGNED_200_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20naive%20http2
+http2://$(echo -n "${UUID}:${UUID}@${SERVER_IP_1}:${PORT_NAIVE}" | base64 -w0)?peer=addons.mozilla.org&alpn=h2,http/1.1&padding=1&uot=2&hpkp=${SELF_SIGNED_200_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20naive%20http2
 
-http3://$(echo -n "${UUID}:${UUID}@${SERVER_IP_2}:${PORT_NAIVE}" | base64 -w0)?peer=addons.mozilla.org&alpn=h3&padding=1&hpkp=${SELF_SIGNED_200_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20naive%20quic
+http3://$(echo -n "${UUID}:${UUID}@${SERVER_IP_1}:${PORT_NAIVE}" | base64 -w0)?peer=addons.mozilla.org&alpn=h3&padding=1&hpkp=${SELF_SIGNED_200_FINGERPRINT_SHA256}#${NODE_NAME// /%20}%20naive%20quic
 "
   [ "${SNELL}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
 snell://$(echo -n "chacha20-ietf-poly1305:${UUID}@${SERVER_IP_1}:${PORT_SNELL}" | base64 -w0)?version=6&mode=default&reuse=1&udp=1#${NODE_NAME// /%20}%20snell-v6
@@ -1547,7 +1541,7 @@ EOF
     local RENEW_VAR
     : > ${WORK_DIR}/cert/.renew.env
     for RENEW_VAR in NAIVE XTLS_REALITY HYSTERIA2 TUIC SHADOWTLS SHADOWSOCKS TROJAN VMESS_WS VLESS_WS H2_REALITY GRPC_REALITY ANYTLS SNELL \
-        UUID NODE_NAME SERVER_IP SERVER_IP_1 SERVER_IP_2 CDN ARGO_DOMAIN START_PORT \
+        UUID NODE_NAME SERVER_IP SERVER_IP_1 CDN ARGO_DOMAIN START_PORT \
         PORT_XTLS_REALITY PORT_HYSTERIA2 PORT_TUIC PORT_SHADOWTLS PORT_SHADOWSOCKS PORT_TROJAN PORT_VMESS_WS PORT_VLESS_WS PORT_H2_REALITY PORT_GRPC_REALITY PORT_ANYTLS PORT_NAIVE PORT_SNELL \
         REALITY_PUBLIC SIP022_METHOD SIP022_PASSWORD IS_BRUTAL PORT_HOPPING_START PORT_HOPPING_END; do
       printf 'export %s=%q\n' "$RENEW_VAR" "${!RENEW_VAR:-}" >> ${WORK_DIR}/cert/.renew.env

@@ -25,7 +25,7 @@
 
 * * *
 ## 1.更新信息
-2026.12.25 v1.3.34 Mihomo Naive output: add Naive HTTPS/QUIC nodes to Clash Mihomo and Clash2 subscriptions based on mihomo docs; Docker adds NAIVE protocol support and synchronized client output; Docker generates the 200-day self-signed cert_200 and the renewal watcher only when NAIVE=true, renewing within the last 24 hours before expiry (reusing the original private key) and rebuilding list/subscriptions offline from cached templates, no cron or restart needed (`-n` check, `-N` force renew); Mihomo Naive 输出：按 mihomo 文档在 Clash Mihomo 与 Clash2 订阅中新增 Naive HTTPS/QUIC 节点；Docker 新增 NAIVE 协议支持与客户端输出同步；Docker 仅在 NAIVE=true 时生成 200 天自签证书 cert_200 与巡检服务，到期前最后 24 小时（尚未过期）复用原私钥续签，并基于本地模板缓存离线重建 list 与各订阅，无需 cron、无需重启 sing-box（`-n` 巡检，`-N` 强制续签）
+2026.12.25 v1.3.34 Mihomo Naive output: add Naive HTTPS/QUIC nodes to Clash Mihomo and Clash2 subscriptions based on mihomo docs; Docker adds NAIVE protocol support and synchronized client output; Docker generates the 200-day self-signed cert_200 and the renewal watcher only when NAIVE=true, renewing within the last 24 hours before expiry (reusing the original private key) and rebuilding list/subscriptions offline from cached templates; Add quic: true / quic-congestion-control: bbr to the Naive quic node for Concord core compatibility; Docker adds NAIVE protocol support and synchronized client output; Naive 输出：按 mihomo 文档在 Clash Mihomo 与 Clash2 订阅中新增 Naive HTTPS/QUIC 节点；Docker 新增 NAIVE 协议支持与客户端输出同步；Docker 仅在 NAIVE=true 时生成 200 天自签证书 cert_200 与巡检服务，到期前最后 24 小时（尚未过期）复用原私钥续签，并基于本地模板缓存离线重建 list 与各订阅；Naive quic 节点加入 quic: true 与 quic-congestion-control: bbr，以同时支持 Concord 内核；Docker 新增 NAIVE 协议支持与客户端输出同步
 
 2026.12.23 v1.3.33 Quick tunnel domain watcher: for ad-hoc (trycloudflare.com) tunnels, the argo daemon now runs a built-in watcher that detects the domain change after a cloudflared restart and refreshes the subscription automatically (sb -n) within 30s, no manual action needed; the watcher lifecycle follows the argo service and is removed when switching to token/Json tunnels; existing installs using a quick tunnel need a reinstall to get this feature; 临时隧道域名守护：临时隧道（trycloudflare.com）在 argo 守护内嵌 watch，cloudflared 重启导致域名变化后 30 秒内自动刷新订阅（sb -n），无需手动干预；watch 跟随 argo 服务开停，切换到 Token/Json 隧道后自动移除；旧版本使用临时隧道的用户需重装以获得该功能
 
@@ -190,7 +190,7 @@
 * 一键部署多协议，可以单选、多选或全选 ShadowTLS v3 / XTLS Reality / Hysteria2 / Tuic V5 / ShadowSocks / Trojan / Vmess + ws / Vless + ws + tls / H2 Reality / gRPC Reality / AnyTLS / NaiveProxy / Snell v6, 总有一款适合你
 * 所有协议均不需要域名，可选 Cloudflare Argo Tunnel 内网穿透以支持传统方式为 websocket 的协议
 * Hysteria2 支持 Realm 模式，适用于回国、没有公网入口、住宅 NAT、CGNAT 等无法开放入站端口的机器；有公网入口时不建议使用
-* 节点信息输出到 V2rayN / Clash Verge / 小火箭 / Throne / Sing-box (SFI, SFA, SFM)，自动适配客户端，一个订阅 url 走天下；另有**动态订阅**——按请求 Host 实时渲染，直连节点 server 跟随访问地址（IPv4 / IPv6 / 域名 / 固定隧道），一份订阅适配多 IP 与 IPv6 地址池，WS / CDN / Argo 节点不变，独立开关、关闭后普通订阅照常可用
+* 节点信息输出到 V2rayN / Mihomo / 小火箭 / Throne / Sing-box (SFI, SFA, SFM) / Concord，自动适配客户端，一个订阅 url 走天下；另有**动态订阅**——按请求 Host 实时渲染，直连节点 server 跟随访问地址（IPv4 / IPv6 / 域名 / 固定隧道），一份订阅适配多 IP 与 IPv6 地址池，WS / CDN / Argo 节点不变，独立开关、关闭后普通订阅照常可用
 * 自定义端口，适合有限开放端口的 nat 小鸡
 * 安装后通过 sb -d 可修改监听端口：修改开始端口（各协议按顺序占用）或为各协议设置独立（非连续）端口，端口变更自动同步 nginx 反代并热加载
 * 服务器地址支持填写 IP 或域名，NAT VPS 公网 IP 每日变化时可直接使用 DDNS 域名，新安装与 sb -d 修改均可
