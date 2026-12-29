@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # 当前脚本版本号
-VERSION='v1.3.34 (2026.12.28)'
+VERSION='v1.3.35 (2026.12.29)'
 
 # Github 反代加速代理
 GITHUB_PROXY=('https://ghproxy.lvedong.eu.org/' 'https://accel.cloudflare.nyc.mn/')
@@ -58,8 +58,8 @@ mkdir -p "$TEMP_DIR"
 
 E[0]="Language:\n 1. English (default) \n 2. 简体中文"
 C[0]="${E[0]}"
-E[1]="1. Quick tunnel domain watcher: for ad-hoc (trycloudflare.com) tunnels, the argo daemon now runs a built-in watcher that detects the domain change after a cloudflared restart and refreshes the subscription automatically (sb -n) within 30s, no manual action needed; the watcher lifecycle follows the argo service and is removed when switching to token/Json tunnels; existing installs using a quick tunnel need a reinstall to get this feature; 2. [sb -d] supports setting an independent (non-consecutive) port for each protocol, only available after installation via [sb -d] so the install flow stays unchanged; 3. Dynamic Subscription: nginx renders the subscription in real time by request Host, so direct node servers follow the access address (IPv4/IPv6/Domain/Tunnel); WS/CDN/Argo nodes stay unchanged. Enable it after install with sb -d, or set SUBSCRIBE=dynamic / --SUBSCRIBE dynamic during installation; 4. Add TLS and SNI to VMess client configurations for Clash, V2rayN, Throne, ShadowRocket and sing-box clients; 5. Subscription nodes are sorted by each protocol's real listening port in ascending order, and ports are assigned in the order protocols are selected; 6. [sb -d] supports changing the nginx port: the Cloudflare tunnel origin, subscription and WebSocket nodes follow the new port; try / Json tunnels sync the origin and restart argo automatically, token tunnels prompt the Cloudflare dashboard; 7. Mihomo Naive output: add Naive HTTPS/QUIC nodes to Clash Mihomo and Clash2 subscriptions based on mihomo docs. Compatible with Concord core."
-C[1]="1. 临时隧道域名守护：临时隧道（trycloudflare.com）在 argo 守护内嵌 watch，cloudflared 重启导致域名变化后 30 秒内自动刷新订阅（sb -n），无需手动干预；watch 跟随 argo 服务开停，切换到 Token/Json 隧道后自动移除；旧版本使用临时隧道的用户需重装以获得该功能; 2. [sb -d] 支持为各协议设置独立（非连续）端口，仅在安装后通过 [sb -d] 修改，不影响常规安装流程; 3. 动态订阅：nginx 按请求 Host 实时渲染，直连节点 server 跟随访问地址（IPv4/IPv6/域名/固定隧道），WS/CDN/Argo 节点保持原地址不变。可在安装后通过 sb -d 开启，也可在安装时设置 SUBSCRIBE=dynamic 或 --SUBSCRIBE dynamic; 4. VMess 客户端配置增加 TLS 和 SNI，覆盖 Clash、V2rayN、Throne、ShadowRocket 与 sing-box 客户端; 5. 订阅节点按各协议真实监听端口升序排列，端口按选择协议的顺序分配; 6. [sb -d] 支持修改 nginx 端口：Cloudflare 隧道回源、订阅与 WebSocket 节点随之更新，临时 / Json 隧道自动同步回源并重启 argo，Token 隧道提示在 Cloudflare 面板修改; 7. Mihomo Naive 输出：按 mihomo 文档在 Clash Mihomo 与 Clash2 订阅中新增 Naive HTTPS/QUIC 节点，兼容 Concord 内核"
+E[1]="1. Quick tunnel domain watcher: for ad-hoc (trycloudflare.com) tunnels, the argo daemon now runs a built-in watcher that detects the domain change after a cloudflared restart and refreshes the subscription automatically (sb -n) within 30s, no manual action needed; the watcher lifecycle follows the argo service and is removed when switching to token/Json tunnels; existing installs using a quick tunnel need a reinstall to get this feature; 2. [sb -d] supports setting an independent (non-consecutive) port for each protocol, only available after installation via [sb -d] so the install flow stays unchanged; 3. Dynamic Subscription: nginx renders the subscription in real time by request Host, so direct node servers follow the access address (IPv4/IPv6/Domain/Tunnel); WS/CDN/Argo nodes stay unchanged. Enable it after install with sb -d, or set SUBSCRIBE=dynamic / --SUBSCRIBE dynamic during installation; 4. Add TLS and SNI to VMess client configurations for Clash, V2rayN, Throne, ShadowRocket and sing-box clients; 5. Subscription nodes are sorted by each protocol's real listening port in ascending order, and ports are assigned in the order protocols are selected; 6. [sb -d] supports changing the nginx port: the Cloudflare tunnel origin, subscription and WebSocket nodes follow the new port; try / Json tunnels sync the origin and restart argo automatically, token tunnels prompt the Cloudflare dashboard; 7. Mihomo Naive output: add Naive HTTPS/QUIC nodes to Clash Mihomo and Clash2 subscriptions based on mihomo docs. Compatible with Concord core; 8. [sb -d] supports choosing Naive node output when naive is installed: http2 + quic (default) / http2 only / quic only; all client subscriptions follow the choice and only subscriptions are refreshed, while fresh installs and [sb -r] adding naive default to both; 9. V2rayN ShadowTLS output is merged into a single v2rayn://shadowtls link (CustomOutboundObj array, no IndexId) and re-spliced after -d changes."
+C[1]="1. 临时隧道域名守护：临时隧道（trycloudflare.com）在 argo 守护内嵌 watch，cloudflared 重启导致域名变化后 30 秒内自动刷新订阅（sb -n），无需手动干预；watch 跟随 argo 服务开停，切换到 Token/Json 隧道后自动移除；旧版本使用临时隧道的用户需重装以获得该功能; 2. [sb -d] 支持为各协议设置独立（非连续）端口，仅在安装后通过 [sb -d] 修改，不影响常规安装流程; 3. 动态订阅：nginx 按请求 Host 实时渲染，直连节点 server 跟随访问地址（IPv4/IPv6/域名/固定隧道），WS/CDN/Argo 节点保持原地址不变。可在安装后通过 sb -d 开启，也可在安装时设置 SUBSCRIBE=dynamic 或 --SUBSCRIBE dynamic; 4. VMess 客户端配置增加 TLS 和 SNI，覆盖 Clash、V2rayN、Throne、ShadowRocket 与 sing-box 客户端; 5. 订阅节点按各协议真实监听端口升序排列，端口按选择协议的顺序分配; 6. [sb -d] 支持修改 nginx 端口：Cloudflare 隧道回源、订阅与 WebSocket 节点随之更新，临时 / Json 隧道自动同步回源并重启 argo，Token 隧道提示在 Cloudflare 面板修改; 7. Mihomo Naive 输出：按 mihomo 文档在 Clash Mihomo 与 Clash2 订阅中新增 Naive HTTPS/QUIC 节点，兼容 Concord 内核; 8. [sb -d] 在已安装 naive 时支持选择 Naive 节点输出：http2 + quic（默认）/ 仅 http2 / 仅 quic，所有客户端订阅按该选择输出且仅刷新订阅，新安装与 [sb -r] 新增 naive 默认两者都输出; 9. V2rayN ShadowTLS 输出合并为单条 v2rayn://shadowtls 链接（CustomOutboundObj 数组，无 IndexId），并支持 -d 修改后重新拼接"
 E[2]="Downloading Sing-box. Please wait a seconds ..."
 C[2]="下载 Sing-box 中，请稍等 ..."
 E[3]="Input errors up to 5 times.The script is aborted."
@@ -496,6 +496,18 @@ E[221]="Nginx failed to reload on the new port; the original nginx port has been
 C[221]="Nginx 在新端口重载失败，已恢复原 Nginx 端口。"
 E[222]="Nginx is not enabled. Enable the subscription or install a WebSocket protocol first."
 C[222]="Nginx 未启用，请先开启订阅或安装 WebSocket 协议。"
+E[223]="Naive node output  (current: \${VAL_ITEM})"
+C[223]="Naive 节点输出  (当前: \${VAL_ITEM})"
+E[224]="Please select Naive node output:\n 1. http2 and quic (default)\n 2. http2 only\n 3. quic only"
+C[224]="请选择 Naive 节点输出:\n 1. http2 和 quic 都输出（默认）\n 2. 仅 http2\n 3. 仅 quic"
+E[225]="Naive node output updated: \${VAL_ITEM}"
+C[225]="Naive 节点输出已更新: \${VAL_ITEM}"
+E[226]="http2 + quic"
+C[226]="http2 + quic"
+E[227]="http2 only"
+C[227]="仅 http2"
+E[228]="quic only"
+C[228]="仅 quic"
 
 # 自定义字体彩色，read 函数
 warning() { echo -e "\033[31m\033[01m$*\033[0m"; }  # 红色
@@ -729,6 +741,24 @@ format_uri_host() {
   fi
 }
 
+# Naive 订阅输出模式：从 ${WORK_DIR}/list 的 sing-box outbounds 推断
+# 只有 http2 节点 → http2；只有 quic 节点 → quic；两者都有 / 未安装 → both
+naive_output_mode() {
+  local LIST_FILE="${WORK_DIR}/list"
+  local HAS_HTTP2=0 HAS_QUIC=0
+  if [ -s "$LIST_FILE" ] && grep -q '"type": "naive"' "$LIST_FILE" 2>/dev/null; then
+    grep -q '"quic": false' "$LIST_FILE" 2>/dev/null && HAS_HTTP2=1
+    grep -q '"quic": true' "$LIST_FILE" 2>/dev/null && HAS_QUIC=1
+  fi
+  if [ "$HAS_HTTP2" = 1 ] && [ "$HAS_QUIC" = 0 ]; then
+    printf 'http2'
+  elif [ "$HAS_HTTP2" = 0 ] && [ "$HAS_QUIC" = 1 ]; then
+    printf 'quic'
+  else
+    printf 'both'
+  fi
+}
+
 # 输入优选 CDN
 input_cdn() {
   echo ""
@@ -854,6 +884,7 @@ change_config() {
   local FP_NOW=chrome
   [ -s ${WORK_DIR}/list ] && FP_NOW=$(awk -F '"' '/"fingerprint"/{print $4; exit}' ${WORK_DIR}/list)
   [ -n "$FP_NOW" ] || FP_NOW=chrome
+  FINGER_PRINT="$FP_NOW"
   [ -n "$FP_NOW" ] && MENU_IDX+=(48) && MENU_KEY+=(fingerprint) && MENU_VAL+=("$FP_NOW")
 
   # 指定网络出口
@@ -876,6 +907,18 @@ change_config() {
     else
       MENU_IDX+=(196) && MENU_KEY+=(dynamic_subscribe) && MENU_VAL+=("$(text 196)")
     fi
+  fi
+
+  # Naive 节点输出（仅 naive 已安装时显示）
+  if ls ${WORK_DIR}/conf/*_${NODE_TAG[11]}_inbounds.json >/dev/null 2>&1; then
+    local NAIVE_MODE_NOW=$(naive_output_mode)
+    local NAIVE_MODE_LABEL
+    case "$NAIVE_MODE_NOW" in
+      http2) NAIVE_MODE_LABEL="$(text 227)" ;;
+      quic) NAIVE_MODE_LABEL="$(text 228)" ;;
+      *) NAIVE_MODE_LABEL="$(text 226)" ;;
+    esac
+    MENU_IDX+=(223) && MENU_KEY+=(naiveoutput) && MENU_VAL+=("$NAIVE_MODE_LABEL")
   fi
 
   # Hysteria2 带宽和端口跳跃（仅在 Hysteria2 已安装时显示）
@@ -1311,6 +1354,22 @@ change_config() {
     nginx_sync || { warning " $(text 202) "; rollback_dynamic_subscription_on_install; return 1; }
     export_list
     info " $(text 199) "
+    return
+  elif [ "$KEY" = "naiveoutput" ]; then
+    # 仅更新订阅输出，不改动服务端配置与运行中的服务
+    local NAIVE_CHOICE='' NAIVE_NEW='' NAIVE_LABEL=''
+    hint "\n $(text 224) \n"
+    reading " $(text 24) " NAIVE_CHOICE
+    case "$NAIVE_CHOICE" in
+      1|'') NAIVE_NEW='both'; NAIVE_LABEL="$(text 226)" ;;
+      2) NAIVE_NEW='http2'; NAIVE_LABEL="$(text 227)" ;;
+      3) NAIVE_NEW='quic'; NAIVE_LABEL="$(text 228)" ;;
+      *) warning " $(text 36) "; return ;;
+    esac
+    NAIVE_OUTPUT_OVERRIDE="$NAIVE_NEW"
+    VAL_ITEM="$NAIVE_LABEL"
+    info " $(text 225) "
+    export_list
     return
   fi
 
@@ -6119,6 +6178,11 @@ fetch_nodes_value() {
   EXISTED_PORTS=$(awk -F ':|,' '/listen_port/{print $2}' ${WORK_DIR}/conf/*_inbounds.json 2>/dev/null)
   START_PORT=$(awk 'NR == 1 { min = $0 } { if ($0 < min) min = $0; count++ } END {print min}' <<< "$EXISTED_PORTS")
   [[ -z "$NODE_NAME_CONFIRM" && -s ${WORK_DIR}/subscribe/clash ]] && NODE_NAME_CONFIRM=$(awk -F "'" '/u: &u/{print $2; exit}' ${WORK_DIR}/subscribe/clash)
+  # 回读客户端指纹，保证 -d 修改节点名 / 服务器 / 指纹后重新拼接时沿用当前选择
+  if [ -s ${WORK_DIR}/list ]; then
+    local FP_SAVED=$(awk -F '"' '/"fingerprint"/{print $4; exit}' ${WORK_DIR}/list)
+    [ -n "$FP_SAVED" ] && FINGER_PRINT="$FP_SAVED"
+  fi
 
   # 如有临时 Argo Tunnel，仅在服务未运行或域名尚未取得时启动 / 获取域名。
   ensure_quicktunnel_domain
@@ -6471,7 +6535,7 @@ export_list() {
         ;;
       shadowrocket)
         while IFS= read -r line; do
-          if [[ "$line" =~ ^[A-Za-z0-9+.-]+:// ]] && [[ "$line" != http3://* ]]; then
+          if [[ "$line" =~ ^[A-Za-z0-9+.-]+:// ]]; then
             [ -n "$chunk" ] && chunks+=("$chunk")
             chunk="$line"$'\n'
           else
@@ -6481,12 +6545,12 @@ export_list() {
         [ -n "$chunk" ] && chunks+=("$chunk")
         ;;
     esac
-    # naive 的 http2 / quic 两段之间多一个分隔线/行，合并回同一个节点块（clash 与 v2rayn/throne 共用）
-    if [ "${#chunks[@]}" -eq $(( SB_NODE_COUNT + 1 )) ]; then
+    # naive 的 http2 / quic 两段之间多一个分隔线/行，合并回同一个节点块（clash / v2rayn / throne / shadowrocket 共用）
+    if [ -n "$PORT_NAIVE" ] && [ "${#chunks[@]}" -eq $(( SB_NODE_COUNT + 1 )) ]; then
       local -a sb_merged=()
-      local sb_merge_i
+      local sb_merge_i sb_naive_pos=${SB_CHUNK_POS[11]}
       for ((sb_merge_i=0; sb_merge_i<${#chunks[@]}; sb_merge_i++)); do
-        if [[ "${chunks[sb_merge_i]}" == *naive* ]] && [[ "${chunks[sb_merge_i+1]:-}" == *naive* ]]; then
+        if [ "$sb_merge_i" -eq "$sb_naive_pos" ] && [ $((sb_merge_i+1)) -lt "${#chunks[@]}" ]; then
           sb_merged+=("${chunks[sb_merge_i]}${chunks[sb_merge_i+1]}")
           sb_merge_i=$((sb_merge_i+1))
         else
@@ -6572,6 +6636,14 @@ export_list() {
   fi
 
   # 生成各订阅文件
+  local NAIVE_OUTPUT
+  if [ "$IS_INSTALL" = 'install' ]; then
+    NAIVE_OUTPUT='both'
+  elif [ -n "${NAIVE_OUTPUT_OVERRIDE:-}" ]; then
+    NAIVE_OUTPUT="$NAIVE_OUTPUT_OVERRIDE"
+  else
+    NAIVE_OUTPUT="$(naive_output_mode)"
+  fi
   # 生成 Clash proxy providers 订阅文件
   local CLASH_SUBSCRIBE='proxies:'
 
@@ -6678,8 +6750,14 @@ export_list() {
 
   # mihomo Naive 出站：protocol 支持 https / quic，UDP 需同时开启 udp-over-tcp；ca 复用 CERT_200_URL_2 单行证书
   if [ -n "$PORT_NAIVE" ]; then
-    local CLASH_NAIVE_HTTP2="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", protocol: https, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: ${TLS_SERVER}, ca: \"${CERT_200_URL_2}\", fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\" }" &&
-    local CLASH_NAIVE_QUIC="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", protocol: quic, quic: true, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, quic-congestion-control: bbr, sni: ${TLS_SERVER}, ca: \"${CERT_200_URL_2}\", fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\" }" &&
+    local CLASH_NAIVE_HTTP2='' CLASH_NAIVE_QUIC=''
+    [ "$NAIVE_OUTPUT" != 'quic' ] && CLASH_NAIVE_HTTP2="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", protocol: https, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: ${TLS_SERVER}, ca: \"${CERT_200_URL_2}\", fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\" }"
+    [ "$NAIVE_OUTPUT" != 'http2' ] && CLASH_NAIVE_QUIC="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", protocol: quic, quic: true, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, quic-congestion-control: bbr, sni: ${TLS_SERVER}, ca: \"${CERT_200_URL_2}\", fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\" }"
+    local CLASH_NAIVE_ENTRY="$CLASH_NAIVE_HTTP2"
+    [ -n "$CLASH_NAIVE_QUIC" ] && CLASH_NAIVE_ENTRY+="${CLASH_NAIVE_ENTRY:+$'\n  '}$CLASH_NAIVE_QUIC"
+    local CLASH_NAIVE_GROUPS=''
+    [ -n "$CLASH_NAIVE_HTTP2" ] && CLASH_NAIVE_GROUPS="- ${NODE_NAME[22]} ${NODE_TAG[11]} http2"
+    [ -n "$CLASH_NAIVE_QUIC" ] && CLASH_NAIVE_GROUPS+="${CLASH_NAIVE_GROUPS:+$'\n      '}- ${NODE_NAME[22]} ${NODE_TAG[11]} quic"
     local CLASH_SUBSCRIBE+="
   $CLASH_NAIVE_HTTP2
 
@@ -6703,10 +6781,8 @@ export_list() {
 
     # 模板2: 不使用 proxy providers
     CLASH2_PORT=("$PORT_XTLS_REALITY" "$PORT_HYSTERIA2" "$PORT_TUIC" "$PORT_SHADOWTLS" "$PORT_SHADOWSOCKS" "$PORT_TROJAN" "$PORT_VMESS_WS" "$PORT_VLESS_WS" "$PORT_H2_REALITY" "$PORT_GRPC_REALITY" "$PORT_ANYTLS" "$PORT_NAIVE" "$PORT_SNELL")
-    CLASH2_PROXY_INSERT=("$CLASH_XTLS_REALITY" "$CLASH_HYSTERIA2" "$CLASH_TUIC" "$CLASH_SHADOWTLS" "$CLASH_SHADOWSOCKS" "$CLASH_TROJAN" "$CLASH_VMESS_WS" "$CLASH_VLESS_WS" "$CLASH_H2_REALITY" "$CLASH_GRPC_REALITY" "$CLASH_ANYTLS" "$CLASH_NAIVE_HTTP2
-  $CLASH_NAIVE_QUIC" "$CLASH_SNELL")
-    CLASH2_PROXY_GROUPS_INSERT=("- ${NODE_NAME[11]} ${NODE_TAG[0]}" "- ${NODE_NAME[12]} ${NODE_TAG[1]}" "- ${NODE_NAME[13]} ${NODE_TAG[2]}" "- ${NODE_NAME[14]} ${NODE_TAG[3]}" "- ${NODE_NAME[15]} ${NODE_TAG[4]}" "- ${NODE_NAME[16]} ${NODE_TAG[5]}" "- ${NODE_NAME[17]} ${NODE_TAG[6]}" "- ${NODE_NAME[18]} ${NODE_TAG[7]}" "- ${NODE_NAME[19]} ${NODE_TAG[8]}" "- ${NODE_NAME[20]} ${NODE_TAG[9]}" "- ${NODE_NAME[21]} ${NODE_TAG[10]}" "- ${NODE_NAME[22]} ${NODE_TAG[11]} http2
-      - ${NODE_NAME[22]} ${NODE_TAG[11]} quic" "- ${NODE_NAME[23]} ${NODE_TAG[12]}")
+    CLASH2_PROXY_INSERT=("$CLASH_XTLS_REALITY" "$CLASH_HYSTERIA2" "$CLASH_TUIC" "$CLASH_SHADOWTLS" "$CLASH_SHADOWSOCKS" "$CLASH_TROJAN" "$CLASH_VMESS_WS" "$CLASH_VLESS_WS" "$CLASH_H2_REALITY" "$CLASH_GRPC_REALITY" "$CLASH_ANYTLS" "$CLASH_NAIVE_ENTRY" "$CLASH_SNELL")
+    CLASH2_PROXY_GROUPS_INSERT=("- ${NODE_NAME[11]} ${NODE_TAG[0]}" "- ${NODE_NAME[12]} ${NODE_TAG[1]}" "- ${NODE_NAME[13]} ${NODE_TAG[2]}" "- ${NODE_NAME[14]} ${NODE_TAG[3]}" "- ${NODE_NAME[15]} ${NODE_TAG[4]}" "- ${NODE_NAME[16]} ${NODE_TAG[5]}" "- ${NODE_NAME[17]} ${NODE_TAG[6]}" "- ${NODE_NAME[18]} ${NODE_TAG[7]}" "- ${NODE_NAME[19]} ${NODE_TAG[8]}" "- ${NODE_NAME[20]} ${NODE_TAG[9]}" "- ${NODE_NAME[21]} ${NODE_TAG[10]}" "$CLASH_NAIVE_GROUPS" "- ${NODE_NAME[23]} ${NODE_TAG[12]}")
 
     # 按真实监听端口同步重排 Clash2 三数组：三数组下标与 SB_PORT 下标一一对应，
     # 直接按 SB_NODE_ORDER 顺序取值即可，新增协议时自动跟上，无需手工维护
@@ -6830,11 +6906,14 @@ vless://$(echo -n "auto:${UUID[20]}@${SERVER_IP_1}:${PORT_GRPC_REALITY}" | base6
   [ -n "$PORT_ANYTLS" ] && local SHADOWROCKET_SUBSCRIBE+="
 anytls://${UUID[21]}@${SERVER_IP_1}:${PORT_ANYTLS}?peer=${TLS_SERVER}&udp=1&hpkp=${SELF_SIGNED_FINGERPRINT_SHA256}#${NODE_NAME[21]// /%20}%20${NODE_TAG[10]}
 "
-  [ -n "$PORT_NAIVE" ] && local SHADOWROCKET_SUBSCRIBE+="
+  if [ -n "$PORT_NAIVE" ]; then
+    [ "$NAIVE_OUTPUT" != 'quic' ] && local SHADOWROCKET_SUBSCRIBE+="
 http2://$(echo -n "${UUID[22]}:${UUID[22]}@${SERVER_IP_1}:${PORT_NAIVE}" | base64 -w0)?peer=${TLS_SERVER}&alpn=h2,http/1.1&padding=1&uot=2&hpkp=${SELF_SIGNED_200_FINGERPRINT_SHA256}#${NODE_NAME[22]// /%20}%20${NODE_TAG[11]}%20http2
-
+"
+    [ "$NAIVE_OUTPUT" != 'http2' ] && local SHADOWROCKET_SUBSCRIBE+="
 http3://$(echo -n "${UUID[22]}:${UUID[22]}@${SERVER_IP_1}:${PORT_NAIVE}" | base64 -w0)?peer=${TLS_SERVER}&alpn=h3&padding=1&hpkp=${SELF_SIGNED_200_FINGERPRINT_SHA256}#${NODE_NAME[22]// /%20}%20${NODE_TAG[11]}%20quic
 "
+  fi
 
   [ -n "$PORT_SNELL" ] && local SHADOWROCKET_SUBSCRIBE+="
 snell://$(echo -n "chacha20-ietf-poly1305:${UUID[23]}@${SERVER_IP_1}:${PORT_SNELL}" | base64 -w0)?version=6&mode=default&reuse=1&udp=1#${NODE_NAME[23]// /%20}%20${NODE_TAG[12]}
@@ -6926,11 +7005,14 @@ vless://${UUID[20]}@${SERVER_IP_1}:${PORT_GRPC_REALITY}?encryption=none&security
 ----------------------------
 v2rayn://anytls/$(echo -n "{\"ConfigType\":11,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME[21]} ${NODE_TAG[10]}\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_ANYTLS},\"Password\":\"${UUID[21]}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"${TLS_SERVER}\",\"Fingerprint\":\"${FINGER_PRINT}\",\"Cert\":\"${CERT_URL_2}\"}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
 
-  [ -n "$PORT_NAIVE" ] && local V2RAYN_SUBSCRIBE+="
+  if [ -n "$PORT_NAIVE" ]; then
+    [ "$NAIVE_OUTPUT" != 'quic' ] && local V2RAYN_SUBSCRIBE+="
 ----------------------------
-v2rayn://naive/$(echo -n "{\"ConfigType\":12,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME[22]} ${NODE_TAG[11]} http2\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_NAIVE},\"Password\":\"${UUID[22]}\",\"Username\":\"${UUID[22]}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"${TLS_SERVER}\",\"Cert\":\"${CERT_200_URL_2}\"}" | base64 -w0 | tr '+/' '-_' | tr -d '=')
+v2rayn://naive/$(echo -n "{\"ConfigType\":12,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME[22]} ${NODE_TAG[11]} http2\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_NAIVE},\"Password\":\"${UUID[22]}\",\"Username\":\"${UUID[22]}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"${TLS_SERVER}\",\"Cert\":\"${CERT_200_URL_2}\"}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+    [ "$NAIVE_OUTPUT" != 'http2' ] && local V2RAYN_SUBSCRIBE+="
 ----------------------------
 v2rayn://naive/$(echo -n "{\"ConfigType\":12,\"CoreType\":24,\"ConfigVersion\":4,\"Remarks\":\"${NODE_NAME[22]} ${NODE_TAG[11]} quic\",\"Address\":\"${SERVER_IP}\",\"Port\":${PORT_NAIVE},\"Password\":\"${UUID[22]}\",\"Username\":\"${UUID[22]}\",\"StreamSecurity\":\"tls\",\"AllowInsecure\":\"false\",\"Sni\":\"${TLS_SERVER}\",\"Cert\":\"${CERT_200_URL_2}\",\"ProtoExtraObj\":{\"CongestionControl\":\"bbr\",\"NaiveQuic\":true}}" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+  fi
 
   [ -n "$PORT_SNELL" ] && local V2RAYN_SUBSCRIBE+="
 ----------------------------
@@ -7025,9 +7107,11 @@ vless://${UUID[20]}@${SERVER_IP_1}:${PORT_GRPC_REALITY}?security=reality&sni=${T
 anytls://${UUID[21]}@${SERVER_IP_1}:${PORT_ANYTLS}?idle_session_check_interval=30s&idle_session_timeout=30s&min_idle_session=5&insecure=0&security=tls&sni=${TLS_SERVER}&tls_certificate=${CERT_URL_1}&fp=${FINGER_PRINT}#${NODE_NAME[21]// /%20}%20${NODE_TAG[10]}"
 
   [ -n "$PORT_NAIVE" ] && {
-    local THRONE_SUBSCRIBE+="
+    [ "$NAIVE_OUTPUT" != 'quic' ] && local THRONE_SUBSCRIBE+="
 ----------------------------
 naive+https://${UUID[22]}:${UUID[22]}@${SERVER_IP_1}:${PORT_NAIVE}?uot=1&security=tls&sni=${TLS_SERVER}&tls_certificate=${CERT_200_URL_1}#${NODE_NAME[22]// /%20}%20${NODE_TAG[11]}%20http2
+"
+    [ "$NAIVE_OUTPUT" != 'http2' ] && local THRONE_SUBSCRIBE+="
 ----------------------------
 naive+quic://${UUID[22]}:${UUID[22]}@${SERVER_IP_1}:${PORT_NAIVE}?congestion_control=bbr&security=tls&sni=${TLS_SERVER}&tls_certificate=${CERT_200_URL_1}#${NODE_NAME[22]// /%20}%20${NODE_TAG[11]}%20quic"
   }
@@ -7131,9 +7215,19 @@ snell://${UUID[23]}@${SERVER_IP_1}:${PORT_SNELL}?version=6&mode=default&reuse=1#
   SB_OUTBOUND_CHUNK[10]=" { \"type\": \"anytls\", \"tag\": \"${NODE_NAME[21]} ${NODE_TAG[10]}\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_ANYTLS}, \"password\": \"${UUID[21]}\", \"idle_session_check_interval\": \"30s\", \"idle_session_timeout\": \"30s\", \"min_idle_session\": 5, \"tls\": { \"enabled\": true, \"certificate_public_key_sha256\": [\"$SELF_SIGNED_FINGERPRINT_BASE64\"], \"server_name\": \"${TLS_SERVER}\", \"utls\": { \"enabled\": true, \"fingerprint\": \"${FINGER_PRINT}\" } } }," &&
   SB_NODE_CHUNK[10]="\"${NODE_NAME[21]} ${NODE_TAG[10]}\","
 
-  [ -n "$PORT_NAIVE" ] &&
-  SB_OUTBOUND_CHUNK[11]=" { \"type\": \"naive\", \"tag\": \"${NODE_NAME[22]} ${NODE_TAG[11]} http2\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_NAIVE}, \"username\": \"${UUID[22]}\", \"password\": \"${UUID[22]}\", \"udp_over_tcp\": true, \"quic\": false, \"tls\": { \"enabled\": true, \"certificate\": [$(tr -d '\n' <<< "$CERT200_JSON")], \"server_name\": \"${TLS_SERVER}\" } }, { \"type\": \"naive\", \"tag\": \"${NODE_NAME[22]} ${NODE_TAG[11]} quic\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_NAIVE}, \"username\": \"${UUID[22]}\", \"password\": \"${UUID[22]}\", \"udp_over_tcp\": false, \"quic\": true, \"quic_congestion_control\": \"bbr\", \"tls\": { \"enabled\": true, \"certificate\": [$(tr -d '\n' <<< "$CERT200_JSON")], \"server_name\": \"${TLS_SERVER}\" } }," &&
-  SB_NODE_CHUNK[11]="\"${NODE_NAME[22]} ${NODE_TAG[11]} http2\",\"${NODE_NAME[22]} ${NODE_TAG[11]} quic\","
+  if [ -n "$PORT_NAIVE" ]; then
+    local NAIVE_OUTBOUND='' NAIVE_NODES=''
+    if [ "$NAIVE_OUTPUT" != 'quic' ]; then
+      NAIVE_OUTBOUND+=" { \"type\": \"naive\", \"tag\": \"${NODE_NAME[22]} ${NODE_TAG[11]} http2\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_NAIVE}, \"username\": \"${UUID[22]}\", \"password\": \"${UUID[22]}\", \"udp_over_tcp\": true, \"quic\": false, \"tls\": { \"enabled\": true, \"certificate\": [$(tr -d '\n' <<< "$CERT200_JSON")], \"server_name\": \"${TLS_SERVER}\" } },"
+      NAIVE_NODES+="\"${NODE_NAME[22]} ${NODE_TAG[11]} http2\","
+    fi
+    if [ "$NAIVE_OUTPUT" != 'http2' ]; then
+      NAIVE_OUTBOUND+=" { \"type\": \"naive\", \"tag\": \"${NODE_NAME[22]} ${NODE_TAG[11]} quic\", \"server\": \"${SERVER_IP}\", \"server_port\": ${PORT_NAIVE}, \"username\": \"${UUID[22]}\", \"password\": \"${UUID[22]}\", \"udp_over_tcp\": false, \"quic\": true, \"quic_congestion_control\": \"bbr\", \"tls\": { \"enabled\": true, \"certificate\": [$(tr -d '\n' <<< "$CERT200_JSON")], \"server_name\": \"${TLS_SERVER}\" } },"
+      NAIVE_NODES+="\"${NODE_NAME[22]} ${NODE_TAG[11]} quic\","
+    fi
+    SB_OUTBOUND_CHUNK[11]="$NAIVE_OUTBOUND"
+    SB_NODE_CHUNK[11]="$NAIVE_NODES"
+  fi
 
   [ -n "$PORT_SNELL" ] &&
   SB_OUTBOUND_CHUNK[12]=" { \"type\": \"snell\", \"tag\": \"${NODE_NAME[23]} ${NODE_TAG[12]}\", \"server\":\"${SERVER_IP}\", \"server_port\": ${PORT_SNELL}, \"version\": 6, \"psk\": \"${UUID[23]}\", \"mode\": \"default\", \"reuse\": true }," &&
@@ -7416,6 +7510,9 @@ change_protocols() {
       ADD_PROTOCOLS+=("${NOT_EXISTED_PROTOCOLS[$(( $(asc "$(awk "NR==$[l+1] {print}" <<< "$(grep -o . <<< "$ADD_SELECT")")") - 97 ))]}")
     done
   fi
+
+  # 新安装 / -r 新增 naive 时默认同时输出 http2 与 quic
+  [[ " ${ADD_PROTOCOLS[*]} " =~ " ${PROTOCOL_LIST[11]} " ]] && NAIVE_OUTPUT_OVERRIDE='both'
 
   # 重新安装 = 保留 + 新增；数量可为 0（协议全删后仅保留基础配置）
   REINSTALL_PROTOCOLS=("${KEEP_PROTOCOLS[@]}" "${ADD_PROTOCOLS[@]}")
