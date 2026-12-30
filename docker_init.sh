@@ -82,7 +82,7 @@ export_subscriptions() {
   # 生成 Clash proxy providers 订阅文件
   local CLASH_SUBSCRIBE='proxies:'
 
-  [ "${XTLS_REALITY}" = 'true' ] && local CLASH_XTLS_REALITY="- {name: \"${NODE_NAME} xtls-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_XTLS_REALITY}, uuid: ${UUID}, network: tcp, udp: true, tls: true, flow: xtls-rprx-vision, servername: addons.mozilla.org, client-fingerprint: firefox, reality-opts: {public-key: ${REALITY_PUBLIC}, short-id: \"\"}, smux: { enabled: false, protocol: 'h2mux', padding: false, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: false } }" &&
+  [ "${XTLS_REALITY}" = 'true' ] && local CLASH_XTLS_REALITY="- {name: \"${NODE_NAME} xtls-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_XTLS_REALITY}, uuid: ${UUID}, network: tcp, udp: true, tls: true, flow: xtls-rprx-vision, servername: addons.mozilla.org, client-fingerprint: firefox, reality-opts: {public-key: ${REALITY_PUBLIC}, short-id: \"\"}, smux: {enabled: false, protocol: 'h2mux', padding: false, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: false}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_XTLS_REALITY
 "
@@ -94,45 +94,49 @@ export_subscriptions() {
   local CLASH_SUBSCRIBE+="
   $CLASH_TUIC
 "
-  [ "${SHADOWTLS}" = 'true' ] && local CLASH_SHADOWTLS="- {name: \"${NODE_NAME} ShadowTLS\", type: ss, server: ${SERVER_IP}, port: ${PORT_SHADOWTLS}, cipher: ${SIP022_METHOD}, password: ${SIP022_PASSWORD}, plugin: shadow-tls, client-fingerprint: firefox, plugin-opts: {host: addons.mozilla.org, password: \"${UUID}\", version: 3}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ "${SHADOWTLS}" = 'true' ] && local CLASH_SHADOWTLS="- {name: \"${NODE_NAME} ShadowTLS\", type: ss, server: ${SERVER_IP}, port: ${PORT_SHADOWTLS}, cipher: ${SIP022_METHOD}, password: ${SIP022_PASSWORD}, plugin: shadow-tls, client-fingerprint: firefox, plugin-opts: {host: addons.mozilla.org, password: \"${UUID}\", version: 3}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_SHADOWTLS
 "
-  [ "${SHADOWSOCKS}" = 'true' ] && local CLASH_SHADOWSOCKS="- {name: \"${NODE_NAME} shadowsocks\", type: ss, server: ${SERVER_IP}, port: $PORT_SHADOWSOCKS, cipher: ${SIP022_METHOD}, password: ${SIP022_PASSWORD}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ "${SHADOWSOCKS}" = 'true' ] && local CLASH_SHADOWSOCKS="- {name: \"${NODE_NAME} shadowsocks\", type: ss, server: ${SERVER_IP}, port: $PORT_SHADOWSOCKS, cipher: ${SIP022_METHOD}, password: ${SIP022_PASSWORD}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_SHADOWSOCKS
 "
-  [ "${TROJAN}" = 'true' ] && local CLASH_TROJAN="- {name: \"${NODE_NAME} trojan\", type: trojan, server: ${SERVER_IP}, port: $PORT_TROJAN, password: ${UUID}, client-fingerprint: firefox, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ "${TROJAN}" = 'true' ] && local CLASH_TROJAN="- {name: \"${NODE_NAME} trojan\", type: trojan, server: ${SERVER_IP}, port: $PORT_TROJAN, password: ${UUID}, client-fingerprint: firefox, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_TROJAN
 "
-  [ "${VMESS_WS}" = 'true' ] && local CLASH_VMESS_WS="- {name: \"${NODE_NAME} vmess-ws\", type: vmess, server: ${CDN}, port: 443, uuid: ${UUID}, udp: true, tls: true, servername: ${ARGO_DOMAIN}, alterId: 0, cipher: aes-128-gcm, network: ws, ws-opts: { path: \"/${UUID}-vmess\", headers: {Host: ${ARGO_DOMAIN}} }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ "${VMESS_WS}" = 'true' ] && local CLASH_VMESS_WS="- {name: \"${NODE_NAME} vmess-ws\", type: vmess, server: ${CDN}, port: 443, uuid: ${UUID}, udp: true, tls: true, servername: ${ARGO_DOMAIN}, alterId: 0, cipher: aes-128-gcm, network: ws, ws-opts: {path: \"/${UUID}-vmess\", headers: {Host: ${ARGO_DOMAIN}}}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_VMESS_WS
 "
-  [ "${VLESS_WS}" = 'true' ] && local CLASH_VLESS_WS="- {name: \"${NODE_NAME} vless-ws-tls\", type: vless, server: ${CDN}, port: 443, uuid: ${UUID}, udp: true, tls: true, servername: ${ARGO_DOMAIN}, network: ws, skip-cert-verify: false,  ws-opts: { path: \"/${UUID}-vless\", headers: {Host: ${ARGO_DOMAIN}}, max-early-data: 2560, early-data-header-name: Sec-WebSocket-Protocol }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ "${VLESS_WS}" = 'true' ] && local CLASH_VLESS_WS="- {name: \"${NODE_NAME} vless-ws-tls\", type: vless, server: ${CDN}, port: 443, uuid: ${UUID}, udp: true, tls: true, servername: ${ARGO_DOMAIN}, network: ws, skip-cert-verify: false,  ws-opts: {path: \"/${UUID}-vless\", headers: {Host: ${ARGO_DOMAIN}}, max-early-data: 2560, early-data-header-name: Sec-WebSocket-Protocol}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_VLESS_WS
 "
 
-  [ "${H2_REALITY}" = 'true' ] && local CLASH_H2_REALITY="- {name: \"${NODE_NAME} h2-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_H2_REALITY}, uuid: ${UUID}, network: h2, tls: true, servername: addons.mozilla.org, client-fingerprint: firefox, reality-opts: { public-key: ${REALITY_PUBLIC}, short-id: \"\" }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ "${H2_REALITY}" = 'true' ] && local CLASH_H2_REALITY="- {name: \"${NODE_NAME} h2-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_H2_REALITY}, uuid: ${UUID}, network: h2, tls: true, servername: addons.mozilla.org, client-fingerprint: firefox, reality-opts: {public-key: ${REALITY_PUBLIC}, short-id: \"\"}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_H2_REALITY
 "
 
-  [ "${GRPC_REALITY}" = 'true' ] && local CLASH_GRPC_REALITY="- {name: \"${NODE_NAME} grpc-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_GRPC_REALITY}, uuid: ${UUID}, network: grpc, tls: true, udp: true, flow: , client-fingerprint: firefox, servername: addons.mozilla.org, grpc-opts: {  grpc-service-name: \"grpc\" }, reality-opts: { public-key: ${REALITY_PUBLIC}, short-id: \"\" }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ "${GRPC_REALITY}" = 'true' ] && local CLASH_GRPC_REALITY="- {name: \"${NODE_NAME} grpc-reality\", type: vless, server: ${SERVER_IP}, port: ${PORT_GRPC_REALITY}, uuid: ${UUID}, network: grpc, tls: true, udp: true, flow: , client-fingerprint: firefox, servername: addons.mozilla.org, grpc-opts: {grpc-service-name: \"grpc\"}, reality-opts: {public-key: ${REALITY_PUBLIC}, short-id: \"\"}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_GRPC_REALITY
 "
-  [ "${ANYTLS}" = 'true' ] && local CLASH_ANYTLS="- {name: \"${NODE_NAME} anytls\", type: anytls, server: ${SERVER_IP}, port: $PORT_ANYTLS, password: ${UUID}, client-fingerprint: firefox, udp: true, idle-session-check-interval: 30, idle-session-timeout: 30, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256} }" &&
+  [ "${ANYTLS}" = 'true' ] && local CLASH_ANYTLS="- {name: \"${NODE_NAME} anytls\", type: anytls, server: ${SERVER_IP}, port: $PORT_ANYTLS, password: ${UUID}, client-fingerprint: firefox, udp: true, idle-session-check-interval: 30, idle-session-timeout: 30, sni: addons.mozilla.org, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_ANYTLS
 "
 
-  # mihomo Naive 出站：protocol 支持 https / quic，UDP 需同时开启 udp-over-tcp；ca 复用 CERT_200_URL_2 单行证书
+  # Naive 出站：mihomo 与 concord 的字段集不同，节点分两套写
+  #   mihomo：protocol（https / quic）+ ca，UDP 需同时开启 udp-over-tcp
+  #   concord：quic + quic-congestion-control + fingerprint，无 protocol / ca
   if [ "${NAIVE}" = 'true' ]; then
-    local CLASH_NAIVE_HTTP2="- {name: \"${NODE_NAME} naive http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", protocol: https, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: addons.mozilla.org, ca: \"${CERT_200_URL_2}\", fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\" }" &&
-    local CLASH_NAIVE_QUIC="- {name: \"${NODE_NAME} naive quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", protocol: quic, quic: true, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, quic-congestion-control: bbr, sni: addons.mozilla.org, ca: \"${CERT_200_URL_2}\", fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\" }" &&
+    local CLASH_NAIVE_HTTP2="- {name: \"${NODE_NAME} naive http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", protocol: https, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: addons.mozilla.org, ca: \"${CERT_200_URL_2}\"}" &&
+    local CLASH_NAIVE_QUIC="- {name: \"${NODE_NAME} naive quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", protocol: quic, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: addons.mozilla.org, ca: \"${CERT_200_URL_2}\"}" &&
+    local CONCORD_NAIVE_HTTP2="- {name: \"${NODE_NAME} naive http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", quic: false, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: addons.mozilla.org, fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\"}" &&
+    local CONCORD_NAIVE_QUIC="- {name: \"${NODE_NAME} naive quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID}\", password: \"${UUID}\", quic: true, quic-congestion-control: bbr, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: addons.mozilla.org, fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\"}" &&
     local CLASH_SUBSCRIBE+="
   $CLASH_NAIVE_HTTP2
 
@@ -140,12 +144,17 @@ export_subscriptions() {
 "
   fi
 
-  [ "${SNELL}" = 'true' ] && local CLASH_SNELL="- {name: \"${NODE_NAME} snell-v6\", type: snell, server: ${SERVER_IP}, port: ${PORT_SNELL}, psk: \"${UUID}\", version: 6, mode: default, udp: true, reuse: true }" &&
+  [ "${SNELL}" = 'true' ] && local CLASH_SNELL="- {name: \"${NODE_NAME} snell-v6\", type: snell, server: ${SERVER_IP}, port: ${PORT_SNELL}, psk: \"${UUID}\", version: 6, mode: default, udp: true, reuse: true}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_SNELL
 "
 
   echo -n "${CLASH_SUBSCRIBE}" | sed -E '/^[ ]*#|^--/d' | sed '/^$/d' > ${WORK_DIR}/subscribe/proxies
+
+  # concord 节点列表：与 mihomo 逐字相同，只有 naive 行换成 concord 字段集
+  local CONCORD_SUBSCRIBE="${CLASH_SUBSCRIBE}"
+  [ "${NAIVE}" = 'true' ] && CONCORD_SUBSCRIBE="${CONCORD_SUBSCRIBE/"$CLASH_NAIVE_HTTP2"/"$CONCORD_NAIVE_HTTP2"}" && CONCORD_SUBSCRIBE="${CONCORD_SUBSCRIBE/"$CLASH_NAIVE_QUIC"/"$CONCORD_NAIVE_QUIC"}"
+  echo -n "${CONCORD_SUBSCRIBE}" | sed -E '/^[ ]*#|^--/d' | sed '/^$/d' > ${WORK_DIR}/subscribe/proxies-concord
 
   # 终端展示用：naive 节点 ca 含 \r\n 字面量，info() 的 echo -e 会把它解释成真实换行导致证书多行展开，
   # 展示前再转义一层，使终端显示与订阅文件一致的单行 \r\n 字面量
@@ -157,6 +166,9 @@ export_subscriptions() {
   local TPL_CLASH
   TPL_CLASH=$(get_subscribe_template clash) || { warning " 获取 clash 模板失败"; return 1; }
   echo "$TPL_CLASH" | sed "s#NODE_NAME#${NODE_NAME}#g; s#PROXY_PROVIDERS_URL#https://${ARGO_DOMAIN}/${UUID}/proxies#" > ${WORK_DIR}/subscribe/clash
+
+  # concord: 同一个 clash 模板，provider 指向 concord 节点列表，url-test 换成 smart
+  echo "$TPL_CLASH" | sed "s#NODE_NAME#${NODE_NAME}#g; s#PROXY_PROVIDERS_URL#https://${ARGO_DOMAIN}/${UUID}/proxies-concord#; s#type: url-test#type: smart#" > ${WORK_DIR}/subscribe/concord
 
   # 生成 ShadowRocket 订阅配置文件
   [ "${XTLS_REALITY}" = 'true' ] && local SHADOWROCKET_SUBSCRIBE+="
@@ -441,6 +453,16 @@ $(hint "${THRONE_SUBSCRIBE}")
 *******************************************
 ┌────────────────┐
 │                │
+│    $(warning "Concord")     │
+│                │
+└────────────────┘
+----------------------------
+
+$(info "${CONCORD_SUBSCRIBE#proxies:}")
+
+*******************************************
+┌────────────────┐
+│                │
 │    $(warning "Sing-box")    │
 │                │
 └────────────────┘
@@ -469,6 +491,9 @@ https://${ARGO_DOMAIN}/${UUID}/throne")
 
 $(hint "Clash 订阅:
 https://${ARGO_DOMAIN}/${UUID}/clash
+
+Concord 订阅:
+https://${ARGO_DOMAIN}/${UUID}/concord
 
 sing-box 订阅:
 https://${ARGO_DOMAIN}/${UUID}/sing-box
@@ -1454,6 +1479,7 @@ EOF
     map \$http_user_agent \$path {
       default                    /;                # 默认路径
       ~*v2rayN                   /v2rayn;          # 匹配 V2rayN 客户端
+      ~*concord|flclash          /concord;         # 匹配 Concord / FlClash 客户端
       ~*clash                    /clash;           # 匹配 Clash 客户端
       ~*Throne|Neko              /throne;          # 匹配 Neko / Throne 客户端
       ~*ShadowRocket             /shadowrocket;    # 匹配 ShadowRocket 客户端

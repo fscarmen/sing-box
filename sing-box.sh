@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # 当前脚本版本号
-VERSION='v1.3.35 (2026.12.29)'
+VERSION='v1.3.36 (2026.12.30)'
 
 # Github 反代加速代理
 GITHUB_PROXY=('https://ghproxy.lvedong.eu.org/' 'https://accel.cloudflare.nyc.mn/')
@@ -58,8 +58,8 @@ mkdir -p "$TEMP_DIR"
 
 E[0]="Language:\n 1. English (default) \n 2. 简体中文"
 C[0]="${E[0]}"
-E[1]="1. Quick tunnel domain watcher: for ad-hoc (trycloudflare.com) tunnels, the argo daemon now runs a built-in watcher that detects the domain change after a cloudflared restart and refreshes the subscription automatically (sb -n) within 30s, no manual action needed; the watcher lifecycle follows the argo service and is removed when switching to token/Json tunnels; existing installs using a quick tunnel need a reinstall to get this feature; 2. [sb -d] supports setting an independent (non-consecutive) port for each protocol, only available after installation via [sb -d] so the install flow stays unchanged; 3. Dynamic Subscription: nginx renders the subscription in real time by request Host, so direct node servers follow the access address (IPv4/IPv6/Domain/Tunnel); WS/CDN/Argo nodes stay unchanged. Enable it after install with sb -d, or set SUBSCRIBE=dynamic / --SUBSCRIBE dynamic during installation; 4. Add TLS and SNI to VMess client configurations for Clash, V2rayN, Throne, ShadowRocket and sing-box clients; 5. Subscription nodes are sorted by each protocol's real listening port in ascending order, and ports are assigned in the order protocols are selected; 6. [sb -d] supports changing the nginx port: the Cloudflare tunnel origin, subscription and WebSocket nodes follow the new port; try / Json tunnels sync the origin and restart argo automatically, token tunnels prompt the Cloudflare dashboard; 7. Mihomo Naive output: add Naive HTTPS/QUIC nodes to Clash Mihomo and Clash2 subscriptions based on mihomo docs. Compatible with Concord core; 8. [sb -d] supports choosing Naive node output when naive is installed: http2 + quic (default) / http2 only / quic only; all client subscriptions follow the choice and only subscriptions are refreshed, while fresh installs and [sb -r] adding naive default to both; 9. V2rayN ShadowTLS output is merged into a single v2rayn://shadowtls link (CustomOutboundObj array, no IndexId) and re-spliced after -d changes."
-C[1]="1. 临时隧道域名守护：临时隧道（trycloudflare.com）在 argo 守护内嵌 watch，cloudflared 重启导致域名变化后 30 秒内自动刷新订阅（sb -n），无需手动干预；watch 跟随 argo 服务开停，切换到 Token/Json 隧道后自动移除；旧版本使用临时隧道的用户需重装以获得该功能; 2. [sb -d] 支持为各协议设置独立（非连续）端口，仅在安装后通过 [sb -d] 修改，不影响常规安装流程; 3. 动态订阅：nginx 按请求 Host 实时渲染，直连节点 server 跟随访问地址（IPv4/IPv6/域名/固定隧道），WS/CDN/Argo 节点保持原地址不变。可在安装后通过 sb -d 开启，也可在安装时设置 SUBSCRIBE=dynamic 或 --SUBSCRIBE dynamic; 4. VMess 客户端配置增加 TLS 和 SNI，覆盖 Clash、V2rayN、Throne、ShadowRocket 与 sing-box 客户端; 5. 订阅节点按各协议真实监听端口升序排列，端口按选择协议的顺序分配; 6. [sb -d] 支持修改 nginx 端口：Cloudflare 隧道回源、订阅与 WebSocket 节点随之更新，临时 / Json 隧道自动同步回源并重启 argo，Token 隧道提示在 Cloudflare 面板修改; 7. Mihomo Naive 输出：按 mihomo 文档在 Clash Mihomo 与 Clash2 订阅中新增 Naive HTTPS/QUIC 节点，兼容 Concord 内核; 8. [sb -d] 在已安装 naive 时支持选择 Naive 节点输出：http2 + quic（默认）/ 仅 http2 / 仅 quic，所有客户端订阅按该选择输出且仅刷新订阅，新安装与 [sb -r] 新增 naive 默认两者都输出; 9. V2rayN ShadowTLS 输出合并为单条 v2rayn://shadowtls 链接（CustomOutboundObj 数组，无 IndexId），并支持 -d 修改后重新拼接"
+E[1]="1. Quick tunnel domain watcher: for ad-hoc (trycloudflare.com) tunnels, the argo daemon now runs a built-in watcher that detects the domain change after a cloudflared restart and refreshes the subscription automatically (sb -n) within 30s, no manual action needed; the watcher lifecycle follows the argo service and is removed when switching to token/Json tunnels; existing installs using a quick tunnel need a reinstall to get this feature; 2. [sb -d] supports setting an independent (non-consecutive) port for each protocol, only available after installation via [sb -d] so the install flow stays unchanged; 3. Dynamic Subscription: nginx renders the subscription in real time by request Host, so direct node servers follow the access address (IPv4/IPv6/Domain/Tunnel); WS/CDN/Argo nodes stay unchanged. Enable it after install with sb -d, or set SUBSCRIBE=dynamic / --SUBSCRIBE dynamic during installation; 4. Add TLS and SNI to VMess client configurations for Clash, V2rayN, Throne, ShadowRocket and sing-box clients; 5. Subscription nodes are sorted by each protocol's real listening port in ascending order, and ports are assigned in the order protocols are selected; 6. [sb -d] supports changing the nginx port: the Cloudflare tunnel origin, subscription and WebSocket nodes follow the new port; try / Json tunnels sync the origin and restart argo automatically, token tunnels prompt the Cloudflare dashboard; 7. Mihomo Naive output: Clash Mihomo and Clash2 subscriptions include Naive HTTPS/QUIC nodes, fields follow the mihomo docs; 8. [sb -d] supports choosing Naive node output when naive is installed: http2 + quic (default) / http2 only / quic only; all client subscriptions follow the choice and only subscriptions are refreshed, while fresh installs and [sb -r] adding naive default to both; 9. V2rayN ShadowTLS output is merged into a single v2rayn://shadowtls link (CustomOutboundObj array, no IndexId) and re-spliced after -d changes; 10. Concord subscription: concord (proxy-providers -> /proxies-concord) and concord2 (inline nodes) in sing-box.sh, concord in docker_init.sh; naive nodes: mihomo uses protocol + ca, concord uses quic + quic-congestion-control + fingerprint; concord subscriptions use type: smart; nginx routes the UA containing concord / FlClash to /concord before the clash rule."
+C[1]="1. 临时隧道域名守护：临时隧道（trycloudflare.com）在 argo 守护内嵌 watch，cloudflared 重启导致域名变化后 30 秒内自动刷新订阅（sb -n），无需手动干预；watch 跟随 argo 服务开停，切换到 Token/Json 隧道后自动移除；旧版本使用临时隧道的用户需重装以获得该功能; 2. [sb -d] 支持为各协议设置独立（非连续）端口，仅在安装后通过 [sb -d] 修改，不影响常规安装流程; 3. 动态订阅：nginx 按请求 Host 实时渲染，直连节点 server 跟随访问地址（IPv4/IPv6/域名/固定隧道），WS/CDN/Argo 节点保持原地址不变。可在安装后通过 sb -d 开启，也可在安装时设置 SUBSCRIBE=dynamic 或 --SUBSCRIBE dynamic; 4. VMess 客户端配置增加 TLS 和 SNI，覆盖 Clash、V2rayN、Throne、ShadowRocket 与 sing-box 客户端; 5. 订阅节点按各协议真实监听端口升序排列，端口按选择协议的顺序分配; 6. [sb -d] 支持修改 nginx 端口：Cloudflare 隧道回源、订阅与 WebSocket 节点随之更新，临时 / Json 隧道自动同步回源并重启 argo，Token 隧道提示在 Cloudflare 面板修改; 7. Mihomo Naive 输出：Clash Mihomo 与 Clash2 订阅包含 Naive HTTPS/QUIC 节点，字段按 mihomo 文档; 8. [sb -d] 在已安装 naive 时支持选择 Naive 节点输出：http2 + quic（默认）/ 仅 http2 / 仅 quic，所有客户端订阅按该选择输出且仅刷新订阅，新安装与 [sb -r] 新增 naive 默认两者都输出; 9. V2rayN ShadowTLS 输出合并为单条 v2rayn://shadowtls 链接（CustomOutboundObj 数组，无 IndexId），并支持 -d 修改后重新拼接; 10. Concord 订阅：sing-box.sh 提供 concord（proxy-providers 指向 /proxies-concord）与 concord2（节点内联），docker_init.sh 提供 concord；naive 节点：mihomo 用 protocol + ca，concord 用 quic + quic-congestion-control + fingerprint；concord 订阅使用 type: smart；nginx 的 UA 分流把含 concord / FlClash 的请求指向 /concord，规则排在 clash 之前"
 E[2]="Downloading Sing-box. Please wait a seconds ..."
 C[2]="下载 Sing-box 中，请稍等 ..."
 E[3]="Input errors up to 5 times.The script is aborted."
@@ -770,18 +770,18 @@ input_cdn() {
   while true; do
     reading "\n ${TOTAL_STEPS:+(${STEP_NUM}/${TOTAL_STEPS}) }$(text 53) " CUSTOM_CDN
     case "$CUSTOM_CDN" in
-      [1-${#CDN_DOMAIN[@]}] )
-        CDN="${CDN_DOMAIN[$((CUSTOM_CDN-1))]}"
+      '' )
+        CDN="${CDN_DOMAIN[0]}"
         CDN_PORT[17]='443' && CDN_PORT[18]='443'
         break
         ;;
-      ?????* )
+      *[!0-9]*|?????* )
         parse_host_port "$CUSTOM_CDN" '' || {
           warning "\n $(text 36) \n"
           continue
         }
         CDN="$PARSED_HOST"
-        if grep -q '.' <<< $PARSED_PORT; then
+        if [ -n "$PARSED_PORT" ]; then
           CDN_PORT[17]=$PARSED_PORT && CDN_PORT[18]=$PARSED_PORT
         else
           CDN_PORT[17]='443' && CDN_PORT[18]='443'
@@ -789,7 +789,11 @@ input_cdn() {
         break
         ;;
       * )
-        CDN="${CDN_DOMAIN[0]}"
+        if [ "$CUSTOM_CDN" -ge 1 ] && [ "$CUSTOM_CDN" -le "${#CDN_DOMAIN[@]}" ]; then
+          CDN="${CDN_DOMAIN[$((CUSTOM_CDN-1))]}"
+        else
+          CDN="${CDN_DOMAIN[0]}"
+        fi
         CDN_PORT[17]='443' && CDN_PORT[18]='443'
         break
     esac
@@ -4535,7 +4539,7 @@ prepare_dynamic_subscription_on_install() {
 
 dynamic_templates_ready() {
   local template_name=''
-  for template_name in proxies clash clash2 shadowrocket v2rayn throne sing-box; do
+  for template_name in proxies proxies-concord clash clash2 concord concord2 shadowrocket v2rayn throne sing-box; do
     [ -s "${DYNAMIC_TEMPLATE_DIR}/${template_name}" ] || return 1
   done
   return 0
@@ -4654,7 +4658,7 @@ render_core() {
     auto2) FORMAT="${SUB_PATH2:-/}"; FORMAT="${FORMAT#/}"; [ -z "$FORMAT" ] && FORMAT='proxies' ;;
   esac
   case "$FORMAT" in
-    proxies|clash|clash2|shadowrocket|v2rayn|throne|sing-box) ;;
+    proxies|proxies-concord|clash|clash2|concord|concord2|shadowrocket|v2rayn|throne|sing-box) ;;
     *) printf '%s' "$BAD"; return 0 ;;
   esac
 
@@ -4786,6 +4790,7 @@ http {
   map \$http_user_agent \$path1 {
     default                    /;               # 默认路径
     ~*v2rayN                   /v2rayn;         # 匹配 V2rayN 客户端
+    ~*concord|flclash          /concord;        # 匹配 Concord / FlClash 客户端
     ~*clash                    /clash;          # 匹配 Clash 客户端
     ~*Throne|Neko              /throne;         # 匹配 Throne / Neko 客户端
     ~*ShadowRocket             /shadowrocket;   # 匹配 ShadowRocket 客户端
@@ -4795,6 +4800,7 @@ http {
   map \$http_user_agent \$path2 {
     default                    /;               # 默认路径
     ~*v2rayN                   /v2rayn;         # 匹配 V2rayN 客户端
+    ~*concord|flclash          /concord2;       # 匹配 Concord / FlClash 客户端
     ~*clash                    /clash2;         # 匹配 Clash 客户端
     ~*Throne|Neko              /throne;         # 匹配 Throne / Neko 客户端
     ~*ShadowRocket             /shadowrocket;   # 匹配 ShadowRocket 客户端
@@ -4867,7 +4873,7 @@ http {
   [ "$IS_DYNAMIC_SUB" = 'is_dynamic_sub' ] && NGINX_CONF+="
     # 动态订阅渲染，必须位于 auto/auto2 静态 location 之前。必须用命名捕获 (?<sb_fmt>...) 而非 $1：
     # 同一请求里 map $http_user_agent 会把共享的 $1 覆盖掉，导致 LEN/VALUE 两遍长度不一致 → 500。
-    location ~ ^/${UUID_CONFIRM}/(?<sb_fmt>proxies|clash2?|shadowrocket|v2rayn|throne|sing-box|auto2?)\$ {
+    location ~ ^/${UUID_CONFIRM}/(?<sb_fmt>proxies-concord|proxies|clash2?|concord2?|shadowrocket|v2rayn|throne|sing-box|auto2?)\$ {
       include                   /etc/nginx/fastcgi_params;
       fastcgi_param SCRIPT_FILENAME   ${DYNAMIC_RENDER_SCRIPT};
       fastcgi_param SUB_FORMAT        \$sb_fmt;
@@ -6220,8 +6226,8 @@ fetch_nodes_value() {
     NODE_NAME[12]=$(awk -F '"' -v suffix=" ${NODE_TAG[1]}" '/"tag"[[:space:]]*:/ {v=$4; sub(suffix"$", "", v); print v; exit}' <<< "$JSON")
     PORT_HYSTERIA2=$(awk -F ':' '/"listen_port"[[:space:]]*:/ {gsub(/[[:space:],]/, "", $2); print $2; exit}' <<< "$JSON")
     UUID[12]=$(awk -F '"' '/"password"[[:space:]]*:/ {count++; if (count == 1) {print $4; exit}}' <<< "$JSON")
-    HY2_UP=${HY2_UP:-"$([ -s $WORK_DIR/list ] && sed -n '/type: hysteria2/ s/.*,[ ]*up:[ ]*"\([0-9]\+\)[ ]*Mbps.*/\1/gp' $WORK_DIR/list)"}
-    HY2_DOWN=${HY2_DOWN:-"$([ -s $WORK_DIR/list ] && sed -n '/type: hysteria2/ s/.*,[ ]*down:[ ]*"\([0-9]\+\)[ ]*Mbps.*/\1/gp' $WORK_DIR/list)"}
+    HY2_UP=${HY2_UP:-"$([ -s $WORK_DIR/list ] && sed -n '/type: hysteria2/ s/.*,[ ]*up:[ ]*"\([0-9]\+\)[ ]*Mbps.*/\1/p' $WORK_DIR/list | head -n 1)"}
+    HY2_DOWN=${HY2_DOWN:-"$([ -s $WORK_DIR/list ] && sed -n '/type: hysteria2/ s/.*,[ ]*down:[ ]*"\([0-9]\+\)[ ]*Mbps.*/\1/p' $WORK_DIR/list | head -n 1)"}
     if grep -q '"ignore_client_bandwidth"[[:space:]]*:[[:space:]]*true' <<< "$JSON"; then
       IS_HY2_IGNORE=is_hy2_ignore
     else
@@ -6647,7 +6653,7 @@ export_list() {
   # 生成 Clash proxy providers 订阅文件
   local CLASH_SUBSCRIBE='proxies:'
 
-  [ -n "$PORT_XTLS_REALITY" ] && local CLASH_XTLS_REALITY="- {name: \"${NODE_NAME[11]} ${NODE_TAG[0]}\", type: vless, server: ${SERVER_IP}, port: ${PORT_XTLS_REALITY}, uuid: ${UUID[11]}, network: tcp, udp: true, tls: true${VISION_OR_MUX_CLASH}, servername: ${TLS_SERVER}, client-fingerprint: ${FINGER_PRINT}, reality-opts: {public-key: ${REALITY_PUBLIC[11]}, short-id: \"\"}, smux: { enabled: ${MULTIPLEX_PADDING_ENABLED}, protocol: 'h2mux', padding: ${MULTIPLEX_PADDING_ENABLED}, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${VISION_BRUTAL_ENABLED}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ -n "$PORT_XTLS_REALITY" ] && local CLASH_XTLS_REALITY="- {name: \"${NODE_NAME[11]} ${NODE_TAG[0]}\", type: vless, server: ${SERVER_IP}, port: ${PORT_XTLS_REALITY}, uuid: ${UUID[11]}, network: tcp, udp: true, tls: true${VISION_OR_MUX_CLASH}, servername: ${TLS_SERVER}, client-fingerprint: ${FINGER_PRINT}, reality-opts: {public-key: ${REALITY_PUBLIC[11]}, short-id: \"\"}, smux: {enabled: ${MULTIPLEX_PADDING_ENABLED}, protocol: 'h2mux', padding: ${MULTIPLEX_PADDING_ENABLED}, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${VISION_BRUTAL_ENABLED}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_XTLS_REALITY
 "
@@ -6673,16 +6679,16 @@ export_list() {
   local CLASH_SUBSCRIBE+="
   $CLASH_TUIC
 "
-  [ -n "$PORT_SHADOWTLS" ] && local CLASH_SHADOWTLS="- {name: \"${NODE_NAME[14]} ${NODE_TAG[3]}\", type: ss, server: ${SERVER_IP}, port: ${PORT_SHADOWTLS}, cipher: $SHADOWTLS_METHOD, password: $SHADOWTLS_PASSWORD, plugin: shadow-tls, client-fingerprint: ${FINGER_PRINT}, plugin-opts: {host: ${TLS_SERVER}, password: \"${UUID[14]}\", version: 3}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ -n "$PORT_SHADOWTLS" ] && local CLASH_SHADOWTLS="- {name: \"${NODE_NAME[14]} ${NODE_TAG[3]}\", type: ss, server: ${SERVER_IP}, port: ${PORT_SHADOWTLS}, cipher: $SHADOWTLS_METHOD, password: $SHADOWTLS_PASSWORD, plugin: shadow-tls, client-fingerprint: ${FINGER_PRINT}, plugin-opts: {host: ${TLS_SERVER}, password: \"${UUID[14]}\", version: 3}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_SHADOWTLS
 "
 
-  [ -n "$PORT_SHADOWSOCKS" ] && local CLASH_SHADOWSOCKS="- {name: \"${NODE_NAME[15]} ${NODE_TAG[4]}\", type: ss, server: ${SERVER_IP}, port: $PORT_SHADOWSOCKS, cipher: ${SHADOWSOCKS_METHOD}, password: ${SHADOWSOCKS_PASSWORD}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ -n "$PORT_SHADOWSOCKS" ] && local CLASH_SHADOWSOCKS="- {name: \"${NODE_NAME[15]} ${NODE_TAG[4]}\", type: ss, server: ${SERVER_IP}, port: $PORT_SHADOWSOCKS, cipher: ${SHADOWSOCKS_METHOD}, password: ${SHADOWSOCKS_PASSWORD}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_SHADOWSOCKS
 "
-  [ -n "$PORT_TROJAN" ] && local CLASH_TROJAN="- {name: \"${NODE_NAME[16]} ${NODE_TAG[5]}\", type: trojan, server: ${SERVER_IP}, port: $PORT_TROJAN, password: $TROJAN_PASSWORD, client-fingerprint: ${FINGER_PRINT}, sni: ${TLS_SERVER}, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ -n "$PORT_TROJAN" ] && local CLASH_TROJAN="- {name: \"${NODE_NAME[16]} ${NODE_TAG[5]}\", type: trojan, server: ${SERVER_IP}, port: $PORT_TROJAN, password: $TROJAN_PASSWORD, client-fingerprint: ${FINGER_PRINT}, sni: ${TLS_SERVER}, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_TROJAN
 "
@@ -6692,7 +6698,7 @@ export_list() {
     # net.JoinHostPort 也会对含 : 的 host 再包一层 [] 导致拨号失败；[] 仅用于 URI host。
     local VMESS_CDN_SERVER="${CDN[17]}"
     if [ "$IS_ARGO" = 'is_argo' ]; then
-      local CLASH_VMESS_WS="- {name: \"${NODE_NAME[17]} ${NODE_TAG[6]}\", type: vmess, server: ${VMESS_CDN_SERVER}, port: ${VMESS_CDN_PORT}, uuid: ${UUID[17]}, udp: true, tls: true, servername: $ARGO_DOMAIN, alterId: 0, cipher: aes-128-gcm, network: ws, ws-opts: { path: \"/$VMESS_WS_PATH\", headers: {Host: $ARGO_DOMAIN} }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+      local CLASH_VMESS_WS="- {name: \"${NODE_NAME[17]} ${NODE_TAG[6]}\", type: vmess, server: ${VMESS_CDN_SERVER}, port: ${VMESS_CDN_PORT}, uuid: ${UUID[17]}, udp: true, tls: true, servername: $ARGO_DOMAIN, alterId: 0, cipher: aes-128-gcm, network: ws, ws-opts: {path: \"/$VMESS_WS_PATH\", headers: {Host: $ARGO_DOMAIN}}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
       local CLASH_SUBSCRIBE+="
   $CLASH_VMESS_WS
 "
@@ -6700,7 +6706,7 @@ export_list() {
   # $(text 94)
 "
     else
-      local CLASH_VMESS_WS="- {name: \"${NODE_NAME[17]} ${NODE_TAG[6]}\", type: vmess, server: ${VMESS_CDN_SERVER}, port: ${VMESS_CDN_PORT}, uuid: ${UUID[17]}, udp: true, tls: true, servername: $VMESS_HOST_DOMAIN, alterId: 0, cipher: aes-128-gcm, network: ws, ws-opts: { path: \"/$VMESS_WS_PATH\", headers: {Host: $VMESS_HOST_DOMAIN} }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+      local CLASH_VMESS_WS="- {name: \"${NODE_NAME[17]} ${NODE_TAG[6]}\", type: vmess, server: ${VMESS_CDN_SERVER}, port: ${VMESS_CDN_PORT}, uuid: ${UUID[17]}, udp: true, tls: true, servername: $VMESS_HOST_DOMAIN, alterId: 0, cipher: aes-128-gcm, network: ws, ws-opts: {path: \"/$VMESS_WS_PATH\", headers: {Host: $VMESS_HOST_DOMAIN}}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
       local WS_SERVER_IP_SHOW=${WS_SERVER_IP[17]} && local TYPE_HOST_DOMAIN=$VMESS_HOST_DOMAIN && local TYPE_PORT_WS=$PORT_VMESS_WS &&
       local CLASH_SUBSCRIBE+="
   $CLASH_VMESS_WS
@@ -6715,7 +6721,7 @@ export_list() {
     # 同上：Clash server 纯地址，不带 []
     local VLESS_CDN_SERVER="${CDN[18]}"
      if [ "$IS_ARGO" = 'is_argo' ]; then
-      local CLASH_VLESS_WS="- {name: \"${NODE_NAME[18]} ${NODE_TAG[7]}\", type: vless, server: ${VLESS_CDN_SERVER}, port: ${VLESS_CDN_PORT}, uuid: ${UUID[18]}, udp: true, tls: true, servername: $ARGO_DOMAIN, network: ws, skip-cert-verify: false, ws-opts: { path: \"/$VLESS_WS_PATH\", headers: {Host: $ARGO_DOMAIN}, max-early-data: 2560, early-data-header-name: Sec-WebSocket-Protocol }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+      local CLASH_VLESS_WS="- {name: \"${NODE_NAME[18]} ${NODE_TAG[7]}\", type: vless, server: ${VLESS_CDN_SERVER}, port: ${VLESS_CDN_PORT}, uuid: ${UUID[18]}, udp: true, tls: true, servername: $ARGO_DOMAIN, network: ws, skip-cert-verify: false, ws-opts: {path: \"/$VLESS_WS_PATH\", headers: {Host: $ARGO_DOMAIN}, max-early-data: 2560, early-data-header-name: Sec-WebSocket-Protocol}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
       local CLASH_SUBSCRIBE+="
   $CLASH_VLESS_WS
 "
@@ -6723,7 +6729,7 @@ export_list() {
   # $(text 94)
 "
     else
-      local CLASH_VLESS_WS="- {name: \"${NODE_NAME[18]} ${NODE_TAG[7]}\", type: vless, server: ${VLESS_CDN_SERVER}, port: ${VLESS_CDN_PORT}, uuid: ${UUID[18]}, udp: true, tls: true, servername: $VLESS_HOST_DOMAIN, network: ws, skip-cert-verify: false, ws-opts: { path: \"/$VLESS_WS_PATH\", headers: {Host: $VLESS_HOST_DOMAIN}, max-early-data: 2560, early-data-header-name: Sec-WebSocket-Protocol }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+      local CLASH_VLESS_WS="- {name: \"${NODE_NAME[18]} ${NODE_TAG[7]}\", type: vless, server: ${VLESS_CDN_SERVER}, port: ${VLESS_CDN_PORT}, uuid: ${UUID[18]}, udp: true, tls: true, servername: $VLESS_HOST_DOMAIN, network: ws, skip-cert-verify: false, ws-opts: {path: \"/$VLESS_WS_PATH\", headers: {Host: $VLESS_HOST_DOMAIN}, max-early-data: 2560, early-data-header-name: Sec-WebSocket-Protocol}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
       local WS_SERVER_IP_SHOW=${WS_SERVER_IP[18]} && local TYPE_HOST_DOMAIN=$VLESS_HOST_DOMAIN && local TYPE_PORT_WS=$PORT_VLESS_WS &&
       local CLASH_SUBSCRIBE+="
   $CLASH_VLESS_WS
@@ -6733,31 +6739,38 @@ export_list() {
     fi
   fi
 
-  [ -n "$PORT_H2_REALITY" ] && local CLASH_H2_REALITY="- {name: \"${NODE_NAME[19]} ${NODE_TAG[8]}\", type: vless, server: ${SERVER_IP}, port: ${PORT_H2_REALITY}, uuid: ${UUID[19]}, network: h2, tls: true, servername: ${TLS_SERVER}, client-fingerprint: ${FINGER_PRINT}, reality-opts: { public-key: ${REALITY_PUBLIC[19]}, short-id: \"\" }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ -n "$PORT_H2_REALITY" ] && local CLASH_H2_REALITY="- {name: \"${NODE_NAME[19]} ${NODE_TAG[8]}\", type: vless, server: ${SERVER_IP}, port: ${PORT_H2_REALITY}, uuid: ${UUID[19]}, network: h2, tls: true, servername: ${TLS_SERVER}, client-fingerprint: ${FINGER_PRINT}, reality-opts: {public-key: ${REALITY_PUBLIC[19]}, short-id: \"\"}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_H2_REALITY
 "
 
-  [ -n "$PORT_GRPC_REALITY" ] && local CLASH_GRPC_REALITY="- {name: \"${NODE_NAME[20]} ${NODE_TAG[9]}\", type: vless, server: ${SERVER_IP}, port: ${PORT_GRPC_REALITY}, uuid: ${UUID[20]}, network: grpc, tls: true, udp: true, flow: , client-fingerprint: ${FINGER_PRINT}, servername: ${TLS_SERVER}, grpc-opts: {  grpc-service-name: \"grpc\" }, reality-opts: { public-key: ${REALITY_PUBLIC[20]}, short-id: \"\" }, smux: { enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false }, brutal-opts: { enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps' } }" &&
+  [ -n "$PORT_GRPC_REALITY" ] && local CLASH_GRPC_REALITY="- {name: \"${NODE_NAME[20]} ${NODE_TAG[9]}\", type: vless, server: ${SERVER_IP}, port: ${PORT_GRPC_REALITY}, uuid: ${UUID[20]}, network: grpc, tls: true, udp: true, flow: , client-fingerprint: ${FINGER_PRINT}, servername: ${TLS_SERVER}, grpc-opts: {grpc-service-name: \"grpc\"}, reality-opts: {public-key: ${REALITY_PUBLIC[20]}, short-id: \"\"}, smux: {enabled: true, protocol: 'h2mux', padding: true, max-connections: '8', min-streams: '16', statistic: true, only-tcp: false}, brutal-opts: {enabled: ${IS_BRUTAL}, up: '1000 Mbps', down: '1000 Mbps'}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_GRPC_REALITY
 "
 
-  [ -n "$PORT_ANYTLS" ] && local CLASH_ANYTLS="- {name: \"${NODE_NAME[21]} ${NODE_TAG[10]}\", type: anytls, server: ${SERVER_IP}, port: $PORT_ANYTLS, password: ${UUID[21]}, client-fingerprint: ${FINGER_PRINT}, udp: true, idle-session-check-interval: 30, idle-session-timeout: 30, sni: ${TLS_SERVER}, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256} }" &&
+  [ -n "$PORT_ANYTLS" ] && local CLASH_ANYTLS="- {name: \"${NODE_NAME[21]} ${NODE_TAG[10]}\", type: anytls, server: ${SERVER_IP}, port: $PORT_ANYTLS, password: ${UUID[21]}, client-fingerprint: ${FINGER_PRINT}, udp: true, idle-session-check-interval: 30, idle-session-timeout: 30, sni: ${TLS_SERVER}, skip-cert-verify: false, fingerprint: ${SELF_SIGNED_FINGERPRINT_SHA256}}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_ANYTLS
 "
 
-  # mihomo Naive 出站：protocol 支持 https / quic，UDP 需同时开启 udp-over-tcp；ca 复用 CERT_200_URL_2 单行证书
+  # Naive 出站：mihomo 与 concord 的字段集不同，节点分两套写
+  #   mihomo：protocol（https / quic）+ ca，UDP 需同时开启 udp-over-tcp
+  #   concord：quic + quic-congestion-control + fingerprint，无 protocol / ca
   if [ -n "$PORT_NAIVE" ]; then
-    local CLASH_NAIVE_HTTP2='' CLASH_NAIVE_QUIC=''
-    [ "$NAIVE_OUTPUT" != 'quic' ] && CLASH_NAIVE_HTTP2="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", protocol: https, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: ${TLS_SERVER}, ca: \"${CERT_200_URL_2}\", fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\" }"
-    [ "$NAIVE_OUTPUT" != 'http2' ] && CLASH_NAIVE_QUIC="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", protocol: quic, quic: true, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, quic-congestion-control: bbr, sni: ${TLS_SERVER}, ca: \"${CERT_200_URL_2}\", fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\" }"
+    local CLASH_NAIVE_HTTP2='' CLASH_NAIVE_QUIC='' CONCORD_NAIVE_HTTP2='' CONCORD_NAIVE_QUIC=''
+    [ "$NAIVE_OUTPUT" != 'quic' ] && CLASH_NAIVE_HTTP2="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", protocol: https, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: ${TLS_SERVER}, ca: \"${CERT_200_URL_2}\"}"
+    [ "$NAIVE_OUTPUT" != 'http2' ] && CLASH_NAIVE_QUIC="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", protocol: quic, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: ${TLS_SERVER}, ca: \"${CERT_200_URL_2}\"}"
+    [ "$NAIVE_OUTPUT" != 'quic' ] && CONCORD_NAIVE_HTTP2="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} http2\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", quic: false, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: ${TLS_SERVER}, fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\"}"
+    [ "$NAIVE_OUTPUT" != 'http2' ] && CONCORD_NAIVE_QUIC="- {name: \"${NODE_NAME[22]} ${NODE_TAG[11]} quic\", type: naive, server: \"${SERVER_IP}\", port: ${PORT_NAIVE}, username: \"${UUID[22]}\", password: \"${UUID[22]}\", quic: true, quic-congestion-control: bbr, udp: true, udp-over-tcp: true, udp-over-tcp-version: 1, sni: ${TLS_SERVER}, fingerprint: \"${SELF_SIGNED_200_FINGERPRINT_SHA256}\"}"
     local CLASH_NAIVE_ENTRY="$CLASH_NAIVE_HTTP2"
     [ -n "$CLASH_NAIVE_QUIC" ] && CLASH_NAIVE_ENTRY+="${CLASH_NAIVE_ENTRY:+$'\n  '}$CLASH_NAIVE_QUIC"
-    local CLASH_NAIVE_GROUPS=''
+    local CONCORD_NAIVE_ENTRY="$CONCORD_NAIVE_HTTP2"
+    [ -n "$CONCORD_NAIVE_QUIC" ] && CONCORD_NAIVE_ENTRY+="${CONCORD_NAIVE_ENTRY:+$'\n  '}$CONCORD_NAIVE_QUIC"
+    local CLASH_NAIVE_GROUPS='' CONCORD_NAIVE_GROUPS=''
     [ -n "$CLASH_NAIVE_HTTP2" ] && CLASH_NAIVE_GROUPS="- ${NODE_NAME[22]} ${NODE_TAG[11]} http2"
     [ -n "$CLASH_NAIVE_QUIC" ] && CLASH_NAIVE_GROUPS+="${CLASH_NAIVE_GROUPS:+$'\n      '}- ${NODE_NAME[22]} ${NODE_TAG[11]} quic"
+    CONCORD_NAIVE_GROUPS="$CLASH_NAIVE_GROUPS"
     local CLASH_SUBSCRIBE+="
   $CLASH_NAIVE_HTTP2
 
@@ -6765,7 +6778,7 @@ export_list() {
 "
   fi
 
-  [ -n "$PORT_SNELL" ] && local CLASH_SNELL="- {name: \"${NODE_NAME[23]} ${NODE_TAG[12]}\", type: snell, server: ${SERVER_IP}, port: ${PORT_SNELL}, psk: \"${UUID[23]}\", version: 6, mode: default, udp: true, reuse: true }" &&
+  [ -n "$PORT_SNELL" ] && local CLASH_SNELL="- {name: \"${NODE_NAME[23]} ${NODE_TAG[12]}\", type: snell, server: ${SERVER_IP}, port: ${PORT_SNELL}, psk: \"${UUID[23]}\", version: 6, mode: default, udp: true, reuse: true}" &&
   local CLASH_SUBSCRIBE+="
   $CLASH_SNELL
 "
@@ -6774,59 +6787,77 @@ export_list() {
   local SB_CLASH_SORTED=$(_sb_reorder_chunks "${CLASH_SUBSCRIBE#proxies:}" clash)
   echo -n $'proxies:\n'"$SB_CLASH_SORTED" | sed -E '/^[ ]*#|^--/d; /^$/d' > ${SUB_OUT_DIR}/proxies
 
+  # concord 节点列表：与 mihomo 逐字相同，只有 naive 行换成 concord 字段集
+  local CONCORD_SUBSCRIBE="$CLASH_SUBSCRIBE"
+  [ -n "$CONCORD_NAIVE_HTTP2" ] && CONCORD_SUBSCRIBE="${CONCORD_SUBSCRIBE/"$CLASH_NAIVE_HTTP2"/"$CONCORD_NAIVE_HTTP2"}"
+  [ -n "$CONCORD_NAIVE_QUIC" ] && CONCORD_SUBSCRIBE="${CONCORD_SUBSCRIBE/"$CLASH_NAIVE_QUIC"/"$CONCORD_NAIVE_QUIC"}"
+  local SB_CONCORD_SORTED=$(_sb_reorder_chunks "${CONCORD_SUBSCRIBE#proxies:}" clash)
+  echo -n $'proxies:\n'"$SB_CONCORD_SORTED" | sed -E '/^[ ]*#|^--/d; /^$/d' > ${SUB_OUT_DIR}/proxies-concord
+
   # 后台生成 clash 订阅配置文件
   {
     # 模板1: 使用 proxy providers
     cat ${SUB_TPL_SRC}/clash | sed "s#NODE_NAME#${NODE_NAME_CONFIRM}#g; s#PROXY_PROVIDERS_URL#$SUBSCRIBE_ADDRESS/${UUID_CONFIRM}/proxies#" > ${SUB_OUT_DIR}/clash
 
-    # 模板2: 不使用 proxy providers
-    CLASH2_PORT=("$PORT_XTLS_REALITY" "$PORT_HYSTERIA2" "$PORT_TUIC" "$PORT_SHADOWTLS" "$PORT_SHADOWSOCKS" "$PORT_TROJAN" "$PORT_VMESS_WS" "$PORT_VLESS_WS" "$PORT_H2_REALITY" "$PORT_GRPC_REALITY" "$PORT_ANYTLS" "$PORT_NAIVE" "$PORT_SNELL")
-    CLASH2_PROXY_INSERT=("$CLASH_XTLS_REALITY" "$CLASH_HYSTERIA2" "$CLASH_TUIC" "$CLASH_SHADOWTLS" "$CLASH_SHADOWSOCKS" "$CLASH_TROJAN" "$CLASH_VMESS_WS" "$CLASH_VLESS_WS" "$CLASH_H2_REALITY" "$CLASH_GRPC_REALITY" "$CLASH_ANYTLS" "$CLASH_NAIVE_ENTRY" "$CLASH_SNELL")
-    CLASH2_PROXY_GROUPS_INSERT=("- ${NODE_NAME[11]} ${NODE_TAG[0]}" "- ${NODE_NAME[12]} ${NODE_TAG[1]}" "- ${NODE_NAME[13]} ${NODE_TAG[2]}" "- ${NODE_NAME[14]} ${NODE_TAG[3]}" "- ${NODE_NAME[15]} ${NODE_TAG[4]}" "- ${NODE_NAME[16]} ${NODE_TAG[5]}" "- ${NODE_NAME[17]} ${NODE_TAG[6]}" "- ${NODE_NAME[18]} ${NODE_TAG[7]}" "- ${NODE_NAME[19]} ${NODE_TAG[8]}" "- ${NODE_NAME[20]} ${NODE_TAG[9]}" "- ${NODE_NAME[21]} ${NODE_TAG[10]}" "$CLASH_NAIVE_GROUPS" "- ${NODE_NAME[23]} ${NODE_TAG[12]}")
+    # concord: 同一个 clash 模板，provider 指向 concord 节点列表，url-test 换成 smart
+    cat ${SUB_TPL_SRC}/clash | sed "s#NODE_NAME#${NODE_NAME_CONFIRM}#g; s#PROXY_PROVIDERS_URL#$SUBSCRIBE_ADDRESS/${UUID_CONFIRM}/proxies-concord#; s#type: url-test#type: smart#" > ${SUB_OUT_DIR}/concord
 
-    # 按真实监听端口同步重排 Clash2 三数组：三数组下标与 SB_PORT 下标一一对应，
-    # 直接按 SB_NODE_ORDER 顺序取值即可，新增协议时自动跟上，无需手工维护
-    local -a CLASH2_PORT_SORTED=() CLASH2_PROXY_SORTED=() CLASH2_GROUP_SORTED=()
-    local clash2_idx
-    for clash2_idx in "${SB_NODE_ORDER[@]}"; do
-      CLASH2_PORT_SORTED+=("${CLASH2_PORT[clash2_idx]}")
-      CLASH2_PROXY_SORTED+=("${CLASH2_PROXY_INSERT[clash2_idx]}")
-      CLASH2_GROUP_SORTED+=("${CLASH2_PROXY_GROUPS_INSERT[clash2_idx]}")
-    done
-    CLASH2_PORT=("${CLASH2_PORT_SORTED[@]}")
-    CLASH2_PROXY_INSERT=("${CLASH2_PROXY_SORTED[@]}")
-    CLASH2_PROXY_GROUPS_INSERT=("${CLASH2_GROUP_SORTED[@]}")
+    # 模板2: 不使用 proxy providers。内联节点插入逻辑 clash2 / concord2 共用，
+    # $1=naive 节点行  $2=naive 组成员行  $3=输出文件  $4=1 时把 url-test 换成 smart
+    _sb_emit_inline() {
+      local naive_entry="$1" naive_groups="$2" out_file="$3" smart="${4:-0}"
+      local -a c2_port=("$PORT_XTLS_REALITY" "$PORT_HYSTERIA2" "$PORT_TUIC" "$PORT_SHADOWTLS" "$PORT_SHADOWSOCKS" "$PORT_TROJAN" "$PORT_VMESS_WS" "$PORT_VLESS_WS" "$PORT_H2_REALITY" "$PORT_GRPC_REALITY" "$PORT_ANYTLS" "$PORT_NAIVE" "$PORT_SNELL")
+      local -a c2_proxy=("$CLASH_XTLS_REALITY" "$CLASH_HYSTERIA2" "$CLASH_TUIC" "$CLASH_SHADOWTLS" "$CLASH_SHADOWSOCKS" "$CLASH_TROJAN" "$CLASH_VMESS_WS" "$CLASH_VLESS_WS" "$CLASH_H2_REALITY" "$CLASH_GRPC_REALITY" "$CLASH_ANYTLS" "$naive_entry" "$CLASH_SNELL")
+      local -a c2_group=("- ${NODE_NAME[11]} ${NODE_TAG[0]}" "- ${NODE_NAME[12]} ${NODE_TAG[1]}" "- ${NODE_NAME[13]} ${NODE_TAG[2]}" "- ${NODE_NAME[14]} ${NODE_TAG[3]}" "- ${NODE_NAME[15]} ${NODE_TAG[4]}" "- ${NODE_NAME[16]} ${NODE_TAG[5]}" "- ${NODE_NAME[17]} ${NODE_TAG[6]}" "- ${NODE_NAME[18]} ${NODE_TAG[7]}" "- ${NODE_NAME[19]} ${NODE_TAG[8]}" "- ${NODE_NAME[20]} ${NODE_TAG[9]}" "- ${NODE_NAME[21]} ${NODE_TAG[10]}" "$naive_groups" "- ${NODE_NAME[23]} ${NODE_TAG[12]}")
 
-    # clash2 模板较大，旧实现按节点反复执行 sed，会对整文件扫描二十多次。
-    # 先收集插入项，再用 awk 单次扫描完成所有插入。
-    CLASH2_PROXY_INSERT_FILE="${TEMP_DIR}/clash2_proxy_insert"
-    CLASH2_GROUP_INSERT_FILE="${TEMP_DIR}/clash2_group_insert"
-    : > "$CLASH2_PROXY_INSERT_FILE"
-    : > "$CLASH2_GROUP_INSERT_FILE"
-    for x in ${!CLASH2_PORT[@]}; do
-      if [[ ${CLASH2_PORT[x]} =~ [0-9]+ ]]; then
-        printf '  %s\n' "${CLASH2_PROXY_INSERT[x]}" >> "$CLASH2_PROXY_INSERT_FILE"
-        printf '      %s\n' "${CLASH2_PROXY_GROUPS_INSERT[x]}" >> "$CLASH2_GROUP_INSERT_FILE"
-      fi
-    done
-    awk -v proxy_file="$CLASH2_PROXY_INSERT_FILE" -v group_file="$CLASH2_GROUP_INSERT_FILE" '
-      BEGIN {
-        while ((getline line < proxy_file) > 0) proxy[++proxy_count] = line
-        close(proxy_file)
-        while ((getline line < group_file) > 0) group[++group_count] = line
-        close(group_file)
-      }
-      {
-        if ($0 ~ /proxy-groups:/) {
-          for (i = 1; i <= proxy_count; i++) print proxy[i]
+      # 按真实监听端口同步重排：三数组下标与 SB_PORT 下标一一对应，
+      # 直接按 SB_NODE_ORDER 顺序取值即可，新增协议时自动跟上，无需手工维护
+      local -a c2_port_sorted=() c2_proxy_sorted=() c2_group_sorted=()
+      local c2_idx
+      for c2_idx in "${SB_NODE_ORDER[@]}"; do
+        c2_port_sorted+=("${c2_port[c2_idx]}")
+        c2_proxy_sorted+=("${c2_proxy[c2_idx]}")
+        c2_group_sorted+=("${c2_group[c2_idx]}")
+      done
+      c2_port=("${c2_port_sorted[@]}")
+      c2_proxy=("${c2_proxy_sorted[@]}")
+      c2_group=("${c2_group_sorted[@]}")
+
+      # 模板较大，旧实现按节点反复执行 sed，会对整文件扫描二十多次。
+      # 先收集插入项，再用 awk 单次扫描完成所有插入。
+      local proxy_insert_file="${TEMP_DIR}/inline_proxy_insert.$$" group_insert_file="${TEMP_DIR}/inline_group_insert.$$"
+      : > "$proxy_insert_file"
+      : > "$group_insert_file"
+      local x
+      for x in "${!c2_port[@]}"; do
+        if [[ ${c2_port[x]} =~ [0-9]+ ]]; then
+          printf '  %s\n' "${c2_proxy[x]}" >> "$proxy_insert_file"
+          printf '      %s\n' "${c2_group[x]}" >> "$group_insert_file"
+        fi
+      done
+      awk -v proxy_file="$proxy_insert_file" -v group_file="$group_insert_file" -v smart="$smart" '
+        BEGIN {
+          while ((getline line < proxy_file) > 0) proxy[++proxy_count] = line
+          close(proxy_file)
+          while ((getline line < group_file) > 0) group[++group_count] = line
+          close(group_file)
         }
-        if ($0 ~ /- name: (♻️ 自动选择|📲 电报消息|💬 OpenAi|📹 油管视频|🎥 奈飞视频|📺 巴哈姆特|📺 哔哩哔哩|🌍 国外媒体|🌏 国内媒体|📢 谷歌FCM|Ⓜ️ 微软Bing|Ⓜ️ 微软云盘|Ⓜ️ 微软服务|🍎 苹果服务|🎮 游戏平台|🎶 网易音乐|🎯 国内直连)|^rules:$/) {
-          for (i = 1; i <= group_count; i++) print group[i]
+        {
+          if (smart == 1 && $0 ~ /type: url-test/) sub(/type: url-test/, "type: smart")
+          if ($0 ~ /proxy-groups:/) {
+            for (i = 1; i <= proxy_count; i++) print proxy[i]
+          }
+          if ($0 ~ /- name: (♻️ 自动选择|📲 电报消息|💬 OpenAi|📹 油管视频|🎥 奈飞视频|📺 巴哈姆特|📺 哔哩哔哩|🌍 国外媒体|🌏 国内媒体|📢 谷歌FCM|Ⓜ️ 微软Bing|Ⓜ️ 微软云盘|Ⓜ️ 微软服务|🍎 苹果服务|🎮 游戏平台|🎶 网易音乐|🎯 国内直连)|^rules:$/) {
+            for (i = 1; i <= group_count; i++) print group[i]
+          }
+          print
         }
-        print
-      }
-    ' "${SUB_TPL_SRC}/clash2" > "${SUB_OUT_DIR}/clash2"
-    rm -f "$CLASH2_PROXY_INSERT_FILE" "$CLASH2_GROUP_INSERT_FILE"
+      ' "${SUB_TPL_SRC}/clash2" > "$out_file"
+      rm -f "$proxy_insert_file" "$group_insert_file"
+    }
+
+    _sb_emit_inline "$CLASH_NAIVE_ENTRY" "$CLASH_NAIVE_GROUPS" "${SUB_OUT_DIR}/clash2" 0
+    _sb_emit_inline "$CONCORD_NAIVE_ENTRY" "$CONCORD_NAIVE_GROUPS" "${SUB_OUT_DIR}/concord2" 1
 
   } >/dev/null
 
@@ -7295,13 +7326,6 @@ $(text 82) 2:
 $(${WORK_DIR}/qrencode "$QR_SUBSCRIBE_2")
 EOF
 
-  # list 展示与订阅文件共用同一份排序结果，避免二次切块排序
-  local LIST_V2RAYN="$SB_V2RAYN_SORTED" LIST_SHADOWROCKET="$SB_SHADOWROCKET_SORTED"
-  local LIST_THRONE="$SB_THRONE_SORTED"
-  # clash naive 节点的 ca 含 \r\n 字面量，info()/hint() 的 echo -e 会把它解释成真实换行导致证书多行展开，
-  # 展示前再转义一层，使终端显示与订阅文件一致的单行 \r\n 字面量
-  local LIST_CLASH="${SB_CLASH_SORTED//\\r\\n/\\\\r\\\\n}"
-
   # 生成配置文件
   EXPORT_LIST_FILE="*******************************************
 ┌────────────────┐
@@ -7309,7 +7333,7 @@ EOF
 │     $(warning "V2rayN")     │
 │                │
 └────────────────┘
-$(info "${LIST_V2RAYN}")
+$(info "${SB_V2RAYN_SORTED}")
 
 *******************************************
 ┌────────────────┐
@@ -7318,7 +7342,7 @@ $(info "${LIST_V2RAYN}")
 │                │
 └────────────────┘
 ----------------------------
-$(hint "${LIST_SHADOWROCKET}")
+$(hint "${SB_SHADOWROCKET_SORTED}")
 
 *******************************************
 ┌────────────────┐
@@ -7328,7 +7352,7 @@ $(hint "${LIST_SHADOWROCKET}")
 └────────────────┘
 ----------------------------
 
-$(info "${LIST_CLASH}")
+$(info "${SB_CLASH_SORTED//\\r\\n/\\\\r\\\\n}")
 
 *******************************************
 ┌────────────────┐
@@ -7336,7 +7360,17 @@ $(info "${LIST_CLASH}")
 │     $(warning "Throne")     │
 │                │
 └────────────────┘
-$(hint "${LIST_THRONE}")
+$(hint "${SB_THRONE_SORTED}")
+
+*******************************************
+┌────────────────┐
+│                │
+│    $(warning "Concord")     │
+│                │
+└────────────────┘
+----------------------------
+
+$(info "${SB_CONCORD_SORTED}")
 
 *******************************************
 ┌────────────────┐
@@ -7371,9 +7405,13 @@ $SUBSCRIBE_ADDRESS/${UUID_CONFIRM}/throne")
 
 $(hint "Clash $(text 80):
 $SUBSCRIBE_ADDRESS/${UUID_CONFIRM}/clash
-$SUBSCRIBE_ADDRESS/${UUID_CONFIRM}/clash2
+$SUBSCRIBE_ADDRESS/${UUID_CONFIRM}/clash2")
 
-SFI / SFA / SFM $(text 80):
+$(hint "Concord $(text 80):
+$SUBSCRIBE_ADDRESS/${UUID_CONFIRM}/concord
+$SUBSCRIBE_ADDRESS/${UUID_CONFIRM}/concord2")
+
+$(hint "SFI / SFA / SFM $(text 80):
 $SUBSCRIBE_ADDRESS/${UUID_CONFIRM}/sing-box
 
 ShadowRocket $(text 80):
